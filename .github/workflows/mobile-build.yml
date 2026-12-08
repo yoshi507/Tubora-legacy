@@ -63,9 +63,9 @@ jobs:
         working-directory: mobile/android
         run: |
           ./gradlew assembleRelease
-          BUILD_TOOLS=\"$ANDROID_HOME/build-tools/35.0.0\"
-          APK=\"app/build/outputs/apk/release/app-release-unsigned.apk\"
-          SIGNED=\"app/build/outputs/apk/release/Tubora-android-release.apk\"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          APK="app/build/outputs/apk/release/app-release-unsigned.apk"
+          SIGNED="app/build/outputs/apk/release/Tubora-android-release.apk"
           cp \"$APK\" \"$SIGNED\"
           \"$BUILD_TOOLS/apksigner\" sign \\
             --ks \"$HOME/.android/debug.keystore\" \\
