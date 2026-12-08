@@ -235,13 +235,3 @@ body .ft-list-video.grid .thumbnailLink {
 }
 
 
-/* Tubora card depth and glass treatment */
-body .ft-list-video.grid {
-  backdrop-filter: blur(10px) saturate(145%);
-  border-color: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
-  box-shadow: 0 9px 26px rgb(0 0 0 / 8%);
-}
-
-.ft-list-video.grid .thumbnailLink {
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 10%);
-}
