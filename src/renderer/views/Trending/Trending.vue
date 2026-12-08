@@ -113,6 +113,7 @@ import store from '../../store/index'
 
 import { copyToClipboard, getRelativeTimeFromDate, showToast } from '../../helpers/utils'
 import { getLocalTrending } from '../../helpers/api/local'
+import { getInvidiousPopularFeed } from '../../helpers/api/invidious'
 import { KeyboardShortcuts } from '../../../constants'
 
 const { t } = useI18n()
@@ -183,11 +184,28 @@ async function getTrendingInfoLocal() {
       focusTab(currentTab.value)
     })
   } catch (error) {
-    console.error(error)
-    const errorMessage = t('Local API Error (Click to copy)')
-    showToast(`${errorMessage}: ${error}`, 10000, () => {
-      copyToClipboard(error)
-    })
+    console.error('Local trending request failed', error)
+
+    if (backendFallback.value) {
+      try {
+        const fallbackResults = await getInvidiousPopularFeed()
+        shownResults.value = fallbackResults
+        store.commit('setTrendingCache', { value: fallbackResults, page: currentTab.value })
+        showToast(t('Falling back to Invidious API'))
+      } catch (fallbackError) {
+        console.error('Invidious trending fallback failed', fallbackError)
+        const errorMessage = t('Local API Error (Click to copy)')
+        showToast(`${errorMessage}: ${error}; Invidious fallback: ${fallbackError}`, 10000, () => {
+          copyToClipboard(`${error}; ${fallbackError}`)
+        })
+      }
+    } else {
+      const errorMessage = t('Local API Error (Click to copy)')
+      showToast(`${errorMessage}: ${error}`, 10000, () => {
+        copyToClipboard(error)
+      })
+    }
+
     isLoading.value[currentTab.value] = false
   }
 }

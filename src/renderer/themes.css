@@ -2227,3 +2227,112 @@ body[class] {
     transform: scale(0.98);
   }
 }
+
+
+/*************** TUBORA LIQUID GLASS SYSTEM ***************/
+
+html body[class] {
+  --tubora-glass-border: color-mix(in srgb, var(--primary-text-color) 11%, transparent);
+  --tubora-glass-shadow: 0 12px 34px rgb(0 0 0 / 10%);
+  --tubora-glass-surface: color-mix(in srgb, var(--card-bg-color) 76%, transparent);
+
+  background-image:
+    radial-gradient(ellipse at 8% 0%, color-mix(in srgb, var(--primary-color) 13%, transparent), transparent 42rem),
+    radial-gradient(ellipse at 94% 18%, color-mix(in srgb, #5af 9%, transparent), transparent 38rem);
+  background-attachment: fixed;
+}
+
+.topNav {
+  background-color: var(--tubora-glass-surface);
+  border-block-end: 1px solid var(--tubora-glass-border);
+  box-shadow: var(--tubora-glass-shadow);
+  backdrop-filter: blur(var(--tubora-glass-blur)) saturate(175%);
+}
+
+.sideNav {
+  background-color: var(--tubora-glass-surface);
+  border-inline-end: 1px solid var(--tubora-glass-border);
+  backdrop-filter: blur(var(--tubora-glass-blur)) saturate(165%);
+}
+
+.settingsSection {
+  border: 1px solid var(--tubora-glass-border);
+  border-radius: 18px;
+  background: var(--tubora-glass-surface);
+  box-shadow: 0 8px 26px rgb(0 0 0 / 7%);
+  overflow: clip;
+  margin-block-end: 16px;
+}
+
+.settingsSection .sectionHeader {
+  padding-block: 10px;
+  padding-inline: 16px;
+}
+
+.settingsSection .sectionTitle {
+  font-size: 1.04rem;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+.settingsSection .sectionBody {
+  background: color-mix(in srgb, var(--card-bg-color) 58%, transparent);
+  border-block-start: 1px solid var(--tubora-glass-border);
+}
+
+body .ft-list-video.grid {
+  background: color-mix(in srgb, var(--card-bg-color) 68%, transparent);
+  border: 1px solid var(--tubora-glass-border);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 7%);
+  backdrop-filter: blur(calc(var(--tubora-glass-blur) * 0.45)) saturate(140%);
+}
+
+body .ft-list-video.grid .thumbnailLink,
+body .ft-list-video.grid .thumbnailImage {
+  border-radius: 13px;
+}
+
+body .ft-list-video.grid .title {
+  letter-spacing: -0.012em;
+}
+
+.ft-list-playlist {
+  border-radius: 16px;
+  border: 1px solid var(--tubora-glass-border);
+  background: var(--tubora-glass-surface);
+  box-shadow: 0 7px 22px rgb(0 0 0 / 6%);
+}
+
+.ftInput,
+.ft-input,
+.select,
+.select-header,
+.ftButton,
+.ft-button {
+  border-radius: 12px;
+}
+
+@media (width <= 680px) {
+  body[class] {
+    background-attachment: scroll;
+  }
+
+  .settingsSection {
+    border-radius: 15px;
+    margin-block-end: 12px;
+  }
+
+  .ft-list-video.grid {
+    border-radius: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-list-video.grid,
+  .ft-list-video.grid .thumbnailImage,
+  .topNav,
+  .sideNav {
+    transition: none !important;
+  }
+}

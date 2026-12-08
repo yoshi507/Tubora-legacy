@@ -127,7 +127,7 @@
   padding-block-end: 9px;
 }
 
-.ft-list-video.grid .thumbnailLink {
+body .ft-list-video.grid .thumbnailLink {
   border-radius: 11px;
   overflow: hidden;
   background: var(--secondary-card-bg-color);
@@ -233,3 +233,5 @@
     transition: none;
   }
 }
+
+
