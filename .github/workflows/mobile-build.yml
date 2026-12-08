@@ -59,9 +59,21 @@ jobs:
       - name: Build Android debug APK
         working-directory: mobile/android
         run: ./gradlew assembleDebug
-      - name: Build Android release APK (unsigned)
+      - name: Build Android release APK
         working-directory: mobile/android
-        run: ./gradlew assembleRelease
+        run: |
+          ./gradlew assembleRelease
+          BUILD_TOOLS=\"$ANDROID_HOME/build-tools/35.0.0\"
+          APK=\"app/build/outputs/apk/release/app-release-unsigned.apk\"
+          SIGNED=\"app/build/outputs/apk/release/Tubora-android-release.apk\"
+          cp \"$APK\" \"$SIGNED\"
+          \"$BUILD_TOOLS/apksigner\" sign \\
+            --ks \"$HOME/.android/debug.keystore\" \\
+            --ks-key-alias androiddebugkey \\
+            --ks-pass pass:android \\
+            --key-pass pass:android \\
+            \"$SIGNED\"
+          \"$BUILD_TOOLS/apksigner\" verify --verbose \"$SIGNED\"
       - uses: actions/upload-artifact@v4
         with:
           name: tubora-android-debug
@@ -69,8 +81,8 @@ jobs:
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: tubora-android-release-unsigned
-          path: mobile/android/app/build/outputs/apk/release/app-release-unsigned.apk
+          name: tubora-android-release-signed
+          path: mobile/android/app/build/outputs/apk/release/Tubora-android-release.apk
           if-no-files-found: error
 
   ios-device-unsigned:
