@@ -1129,7 +1129,7 @@ Tooltips:
       local API is a built-in extractor. The Invidious API requires an Invidious server
       to connect to.
     Fallback to Non-Preferred Backend on Failure: When your preferred API has a problem,
-      FreeTube will automatically attempt to use your non-preferred API as a fallback
+      Tubora will automatically attempt to use your non-preferred API as a fallback
       method when enabled.
     Thumbnail Preference: All thumbnails throughout Tubora will be replaced with
       a frame of the video, blurred or hidden instead of the default thumbnail.
@@ -1138,8 +1138,8 @@ Tooltips:
     Region for Trending: The region of trends allows you to pick which country's trending
       videos you want to have displayed.
     External Link Handling: |
-      Choose the default behavior when a link, which cannot be opened in FreeTube, is clicked.
-      By default FreeTube will open the clicked link in your default browser.
+      Choose the default behavior when a link, which cannot be opened in Tubora, is clicked.
+      By default Tubora will open the clicked link in your default browser.
     Open Deep Links In New Window: URLs passed to Tubora, such as by redirect
       browser extensions or command line arguments, are opened in a new window.
   Player Settings:
