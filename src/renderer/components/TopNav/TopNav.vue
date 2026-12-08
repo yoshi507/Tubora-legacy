@@ -575,7 +575,13 @@ async function getSearchSuggestionsLocal(query) {
   } catch (err) {
     console.error('Local API search suggestions failed', err)
     if (backendFallback.value) {
-      await getSearchSuggestionsInvidious(query)
+      try {
+        const fallbackResults = await getInvidiousSearchSuggestions(query)
+        searchSuggestionsDataList.value = fallbackResults.suggestions
+      } catch (fallbackError) {
+        console.error('Invidious search suggestions fallback failed', fallbackError)
+        searchSuggestionsDataList.value = []
+      }
     } else {
       searchSuggestionsDataList.value = []
     }
