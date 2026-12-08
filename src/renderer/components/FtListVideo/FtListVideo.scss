@@ -127,7 +127,7 @@
   padding-block-end: 9px;
 }
 
-.ft-list-video.grid .thumbnailLink {
+body .ft-list-video.grid .thumbnailLink {
   border-radius: 11px;
   overflow: hidden;
   background: var(--secondary-card-bg-color);
@@ -236,7 +236,7 @@
 
 
 /* Tubora card depth and glass treatment */
-.ft-list-video.grid {
+body .ft-list-video.grid {
   backdrop-filter: blur(10px) saturate(145%);
   border-color: color-mix(in srgb, var(--primary-text-color) 12%, transparent);
   box-shadow: 0 9px 26px rgb(0 0 0 / 8%);
