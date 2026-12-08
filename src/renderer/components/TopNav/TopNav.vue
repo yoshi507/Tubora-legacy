@@ -565,9 +565,21 @@ const debounceSearchResults = debounce(/** @param {string} query */(query) => {
  * @param {string} query
  */
 async function getSearchSuggestionsLocal(query) {
-  searchSuggestionsDataList.value = query.length > 0
-    ? await getLocalSearchSuggestions(query)
-    : []
+  if (query.length === 0) {
+    searchSuggestionsDataList.value = []
+    return
+  }
+
+  try {
+    searchSuggestionsDataList.value = await getLocalSearchSuggestions(query)
+  } catch (err) {
+    console.error('Local API search suggestions failed', err)
+    if (backendFallback.value) {
+      await getSearchSuggestionsInvidious(query)
+    } else {
+      searchSuggestionsDataList.value = []
+    }
+  }
 }
 
 async function getSearchSuggestionsInvidious(query) {
