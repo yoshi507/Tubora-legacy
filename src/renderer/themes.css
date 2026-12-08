@@ -2231,7 +2231,7 @@ body[class] {
 
 /*************** TUBORA LIQUID GLASS SYSTEM ***************/
 
-body:where([class]) {
+html body[class] {
   --tubora-glass-border: color-mix(in srgb, var(--primary-text-color) 11%, transparent);
   --tubora-glass-shadow: 0 12px 34px rgb(0 0 0 / 10%);
   --tubora-glass-surface: color-mix(in srgb, var(--card-bg-color) 76%, transparent);
