@@ -35,6 +35,44 @@ function enqueueAsyncFunction(func, ...args) {
 
 let firstTime = true
 
+const PO_TOKEN_TIMEOUT_MS = 30_000
+
+/**
+ * Race a promise against a timeout so a hung BotGuard page cannot stall
+ * the serial PO-token queue (and therefore every video load) forever.
+ * @template T
+ * @param {Promise<T>} promise
+ * @param {string} label
+ * @returns {Promise<T>}
+ */
+function withPoTokenTimeout(promise, label) {
+  let timer
+  const timeout = new Promise((_resolve, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error(`PO token generation timed out (${label}) after ${PO_TOKEN_TIMEOUT_MS}ms`)
+      error.name = 'TimeoutError'
+      reject(error)
+    }, PO_TOKEN_TIMEOUT_MS)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/**
+ * Force a fresh PO-token session (clear cookies/storage/connections).
+ * Block-recovery hook: call after a bot-check so the next token is not
+ * minted from session state YouTube has already flagged. Queued behind
+ * any in-flight generation. Coordinator/main wiring: invoke from the
+ * GENERATE_PO_TOKEN IPC handler when the renderer reports a block, or
+ * simply rely on generatePoToken's built-in retry, which does this.
+ * @returns {Promise<void>}
+ */
+export function resetPoTokenSession() {
+  if (firstTime) {
+    return Promise.resolve()
+  }
+  return enqueueAsyncFunction(cleanupSession)
+}
+
 /**
  * Generates a content-bound poToken (proof of origin token) using `bgutils-js`.
  * The script to generate it is `src/botGuardScript.js`
@@ -67,7 +105,17 @@ export function generatePoToken(videoId, context, initialAttestationData, ytConf
   // - https://github.com/FreeTubeApp/FreeTube/issues/8640
   // - https://github.com/electron/electron/pull/46131
   // - https://github.com/electron/electron/commit/bac2f46ba981cc1763c0485cec44813c1d07fa18
-  const potokenPromise = enqueueAsyncFunction(internalGeneratePotoken, videoId, context, initialAttestationData, ytConfig, proxyUrl)
+  // One retry with a cleaned session: a stale/flagged BotGuard session is
+  // a common cause of PO-token failure and of immediate bot-checks.
+  const potokenPromise = enqueueAsyncFunction(async () => {
+    try {
+      return await internalGeneratePotoken(videoId, context, initialAttestationData, ytConfig, proxyUrl)
+    } catch (firstError) {
+      console.warn('PO token generation failed, retrying with a fresh session', firstError)
+      await cleanupSession()
+      return await internalGeneratePotoken(videoId, context, initialAttestationData, ytConfig, proxyUrl)
+    }
+  })
 
   // schedule the cleanup separately,
   // so that we can return the potoken without having to wait until the cleanup is done
@@ -157,11 +205,11 @@ async function internalGeneratePotoken(videoId, context, initialAttestationData,
   let webContentsView
 
   try {
-    if (proxyUrl) {
-      await theSession.setProxy({
-        proxyRules: proxyUrl
-      })
-    }
+    // Always set the proxy explicitly: previously a proxy configured for
+    // one generation silently persisted into later direct generations.
+    await theSession.setProxy({
+      proxyRules: proxyUrl || 'direct://'
+    })
 
     webContentsView = new WebContentsView({
       webPreferences: {
@@ -188,9 +236,12 @@ async function internalGeneratePotoken(videoId, context, initialAttestationData,
 
     webContentsView.webContents.debugger.attach()
 
-    await webContentsView.webContents.loadURL('data:text/html,<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>', {
-      baseURLForDataURL: 'https://www.youtube.com/'
-    })
+    await withPoTokenTimeout(
+      webContentsView.webContents.loadURL('data:text/html,<!DOCTYPE html><html lang="en"><head><title></title></head><body></body></html>', {
+        baseURLForDataURL: 'https://www.youtube.com/'
+      }),
+      'page load'
+    )
 
     await webContentsView.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
       width: 1920,
@@ -209,7 +260,10 @@ async function internalGeneratePotoken(videoId, context, initialAttestationData,
 
     const script = cachedScript.replace('FT_PARAMS', `"${videoId}",${context},${initialAttestationData},${ytConfig}`)
 
-    return await webContentsView.webContents.executeJavaScript(script)
+    return await withPoTokenTimeout(
+      webContentsView.webContents.executeJavaScript(script),
+      'botguard script'
+    )
   } finally {
     if (webContentsView) {
       webContentsView.webContents.close({ waitForBeforeUnload: false })
@@ -218,6 +272,7 @@ async function internalGeneratePotoken(videoId, context, initialAttestationData,
 }
 
 async function cleanupSession() {
+  if (!theSession) return
   await theSession.closeAllConnections()
   await theSession.clearData()
 }

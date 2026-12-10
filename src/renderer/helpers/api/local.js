@@ -14,6 +14,16 @@ import {
   getRelativeTimeFromDate,
 } from '../utils'
 import { parseVideoClipsParams } from './shared'
+import {
+  TuboraRouteError,
+  combineSignals,
+  detectBlockSignal,
+  getCircuitBreaker,
+  getClientRotationPlan,
+  routeHealth,
+  runResilient,
+  toRouteError
+} from '../resilience'
 
 const TRACKING_PARAM_NAMES = [
   'utm_source',
@@ -78,6 +88,106 @@ if (process.env.SUPPORTS_LOCAL_API) {
 }
 
 /**
+ * fetch with a hard timeout, merged with any caller signal. Used for all
+ * Innertube/HTML requests so a hung connection cannot spin forever.
+ * @param {RequestInfo|URL} input
+ * @param {RequestInit} [init]
+ * @param {number} [timeoutMs]
+ */
+function resilientFetch(input, init = {}, timeoutMs = 30_000) {
+  const timeoutSignal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(timeoutMs)
+    : undefined
+  return fetch(input, { ...init, signal: combineSignals([init?.signal, timeoutSignal]) })
+}
+
+/**
+ * Map a rotation-plan client name to a youtubei.js ClientType.
+ * 'WEB' returns undefined: the default session is already WEB, and keeping
+ * it undefined preserves the exact pre-resilience behaviour. Unknown names
+ * (youtubei.js renames) also degrade to the default client.
+ * @param {string} clientName
+ * @returns {import('youtubei.js').ClientType|undefined}
+ */
+function clientTypeFromName(clientName) {
+  if (!clientName || clientName === 'WEB') return undefined
+  return ClientType[clientName] ?? undefined
+}
+
+/**
+ * Run a local-API operation with the resilience ladder for this route:
+ * timeout, dedupe, one backoff retry for transient errors, health scoring
+ * and circuit breaking. On a block signal (bot check / 403 / 429) the
+ * cached suggestions session is dropped and the request is retried with a
+ * fresh Innertube session as the next client type in the rotation plan
+ * (blocks are often client-specific). `fn` receives the client name and
+ * must create its session via createInnertube/createSession with
+ * `clientType: clientTypeFromName(clientName)` so every attempt really is
+ * a fresh session. Exhausting the plan throws a structured
+ * TuboraRouteError (blocked state) for the fallback ladder / error surface.
+ *
+ * @template T
+ * @param {string} requestType key of CLIENT_ROTATION_PLANS
+ * @param {string|null} dedupeKey
+ * @param {(clientName: string) => Promise<T>} fn
+ * @param {{timeoutMs?: number, maxBlockAttempts?: number, route?: string}} [options]
+ * @returns {Promise<T>}
+ */
+async function withLocalRoute(requestType, dedupeKey, fn, { timeoutMs = 30_000, maxBlockAttempts = 3, route = 'local' } = {}) {
+  const breaker = getCircuitBreaker(route)
+  const plan = getClientRotationPlan(requestType).slice(0, Math.max(1, maxBlockAttempts))
+  const attempts = []
+  let lastError = null
+
+  const execute = async () => {
+    // Inside the deduped execution so concurrent identical callers share
+    // one attempt instead of tripping over the half-open probe claim.
+    if (!breaker.canRequest()) {
+      const error = new TuboraRouteError(
+        'The local YouTube route is temporarily paused after a block or repeated failures. ' +
+        'Sign in to confirm you\u2019re not a bot checks usually clear with time, a different network, or a proxy/VPN you control.',
+        { route, code: 'circuit-open', blocked: routeHealth.isCoolingDown(route), retryable: true }
+      )
+      error.circuitOpen = true
+      throw error
+    }
+    breaker.beginRequest()
+
+    for (const clientName of plan) {
+      try {
+        const result = await runResilient(
+          { route, timeoutMs, retries: 1, breaker: false },
+          () => fn(clientName)
+        )
+        breaker.recordSuccess()
+        return result
+      } catch (error) {
+        lastError = error
+        const block = detectBlockSignal(error)
+        attempts.push({
+          route: `${route}:${clientName}`,
+          ok: false,
+          blocked: block.blocked,
+          kind: block.kind,
+          reason: block.reason || error?.message || 'Unknown error'
+        })
+        if (!block.blocked) break
+        // Fresh-session hygiene before rotating: drop any cached session
+        // that may be carrying the blocked identity.
+        clearLocalSearchSuggestionsSession()
+        console.warn(`[local API] Block signal as ${clientName} (${block.kind}), rotating client/fresh session`)
+      }
+    }
+    breaker.recordFailure(lastError)
+    throw toRouteError(lastError, { route, routesTried: attempts })
+  }
+
+  return dedupeKey
+    ? runResilient({ route, timeoutMs: 0, retries: 0, breaker: false, dedupeKey, health: null }, execute)
+    : execute()
+}
+
+/**
  * @param {object} options
  * @param {boolean} options.withPlayer set to true to get an instance that can decode the streaming URLs
  * @param {string|undefined} options.location the geolocation to pass to YouTube get different content
@@ -109,7 +219,7 @@ async function createSession({ withPlayer = false, location = undefined, safetyM
     client_type: clientType,
 
     // use browser fetch
-    fetch: (fetchFunc ?? ((input, init) => fetch(input, init))),
+    fetch: (fetchFunc ?? ((input, init) => resilientFetch(input, init))),
     cache,
     generate_session_locally: !!generateSessionLocally
   })
@@ -134,12 +244,14 @@ export async function getLocalSearchSuggestions(query) {
     return []
   }
 
-  // reuse innertube instance to keep the search suggestions snappy
-  if (searchSuggestionsSession === null) {
-    searchSuggestionsSession = await createInnertube()
-  }
+  return withLocalRoute('suggestions', `local:suggestions:${query}`, async () => {
+    // reuse innertube instance to keep the search suggestions snappy
+    if (searchSuggestionsSession === null) {
+      searchSuggestionsSession = await createInnertube()
+    }
 
-  return await searchSuggestionsSession.getSearchSuggestions(query)
+    return await searchSuggestionsSession.getSearchSuggestions(query)
+  }, { timeoutMs: 10_000, maxBlockAttempts: 1, route: 'local:suggestions' })
 }
 
 export function clearLocalSearchSuggestionsSession() {
@@ -147,8 +259,10 @@ export function clearLocalSearchSuggestionsSession() {
 }
 
 export async function getLocalPlaylist(id) {
-  const innertube = await createInnertube()
-  return await innertube.getPlaylist(id)
+  return withLocalRoute('playlist', `local:playlist:${id}`, async (clientName) => {
+    const innertube = await createInnertube({ clientType: clientTypeFromName(clientName) })
+    return await innertube.getPlaylist(id)
+  })
 }
 
 /**
@@ -332,40 +446,42 @@ export async function untilEndOfLocalPlayList(playlist, callback, options = { ru
  * @param {'gaming' | 'sports' | 'podcasts'} tab
  */
 export async function getLocalTrending(location, tab) {
-  const session = await createSession({ location })
+  return withLocalRoute('trending', `local:trending:${location}:${tab}`, async (clientName) => {
+    const session = await createSession({ location, clientType: clientTypeFromName(clientName) })
 
-  let args
+    let args
 
-  switch (tab) {
-    case 'gaming':
+    switch (tab) {
+      case 'gaming':
       // https://www.youtube.com/gaming/trending
-      args = {
-        browseId: 'UCOpNcN46UbXVtpKMrmU4Abg',
-        params: 'Egh0cmVuZGluZ7gBAJIDAPIGBAoCMgA'
-      }
-      break
-    case 'sports':
+        args = {
+          browseId: 'UCOpNcN46UbXVtpKMrmU4Abg',
+          params: 'Egh0cmVuZGluZ7gBAJIDAPIGBAoCMgA'
+        }
+        break
+      case 'sports':
       // https://www.youtube.com/channel/UCEgdi0XIXXZ-qJOFPf4JSKw/sportstab?ss=CMMG
-      args = {
-        browseId: 'UCEgdi0XIXXZ-qJOFPf4JSKw',
-        params: 'EglzcG9ydHN0YWK4AQCSAwDyBgQKAjIA'
-      }
-      break
-    case 'podcasts':
+        args = {
+          browseId: 'UCEgdi0XIXXZ-qJOFPf4JSKw',
+          params: 'EglzcG9ydHN0YWK4AQCSAwDyBgQKAjIA'
+        }
+        break
+      case 'podcasts':
       // https://www.youtube.com/podcasts/popularepisodes
-      args = {
-        browseId: 'FEpodcasts_destination',
-        params: 'qgcCCAM%3D'
-      }
-      break
-    default:
-      throw new Error('Unknown trending tab')
-  }
+        args = {
+          browseId: 'FEpodcasts_destination',
+          params: 'qgcCCAM%3D'
+        }
+        break
+      default:
+        throw new Error('Unknown trending tab')
+    }
 
-  const response = await session.actions.execute('/browse', args)
-  const feed = new Mixins.Feed(session.actions, response)
+    const response = await session.actions.execute('/browse', args)
+    const feed = new Mixins.Feed(session.actions, response)
 
-  return feed.videos.map(video => parseLocalListVideo(video)).filter(_ => _)
+    return feed.videos.map(video => parseLocalListVideo(video)).filter(_ => _)
+  })
 }
 
 /**
@@ -374,10 +490,16 @@ export async function getLocalTrending(location, tab) {
  * @param {boolean} safetyMode
  */
 export async function getLocalSearchResults(query, filters, safetyMode) {
-  const innertube = await createInnertube({ safetyMode })
-  const response = await innertube.search(query, convertSearchFilters(filters))
+  return withLocalRoute(
+    'search',
+    `local:search:${query}:${JSON.stringify(filters ?? {})}:${!!safetyMode}`,
+    async (clientName) => {
+      const innertube = await createInnertube({ safetyMode, clientType: clientTypeFromName(clientName) })
+      const response = await innertube.search(query, convertSearchFilters(filters))
 
-  return handleSearchResponse(response)
+      return handleSearchResponse(response)
+    }
+  )
 }
 
 /**
@@ -401,7 +523,7 @@ export async function getLocalSearchContinuation(continuationData) {
  */
 async function getHTMLPage(url, kind) {
   // This returns session/tracking cookies but they get removed in onHeadersReceived in the main process before they are saved by Electron
-  const htmlResponse = await fetch(url,
+  const htmlResponse = await resilientFetch(url,
     {
       headers: {
         // We need to be able to parse the localised strings in the /next response data (e.g. view counts and published dates)
@@ -620,16 +742,41 @@ function createWatchNextRequestBody(videoId) {
  *   adEndTimeUnixMs: number
  * }>}
  */
+/**
+ * Video info with block resilience: a full bot-check page (LOGIN_REQUIRED,
+ * "Sign in to confirm you're not a bot", nothing usable returned) triggers
+ * one fresh-session retry — new watch-page session and a newly generated
+ * PO token — plus the WEB_EMBEDDED client attempt inside. If it is still
+ * blocked, a structured TuboraRouteError is thrown so callers can fall
+ * back to Invidious/Piped or show FtErrorSurface instead of a dead player.
+ * Partial results (primary_info present) and definitive states (private,
+ * age-gated, unavailable) keep the existing return-value behaviour.
+ * @param {string} id
+ */
 export async function getLocalVideoInfo(id) {
+  return withLocalRoute('video', `local:video:${id}`, async () => {
+    const result = await getLocalVideoInfoInternal(id)
+    const info = result?.info
+    const block = detectBlockSignal(info)
+    if (block.blocked && !info?.primary_info) {
+      const error = new Error(info?.playability_status?.reason || block.reason || 'Sign in to confirm you\u2019re not a bot')
+      error.status = block.status ?? 403
+      throw error
+    }
+    return result
+  }, { timeoutMs: 90_000, maxBlockAttempts: 2 })
+}
+
+async function getLocalVideoInfoInternal(id) {
   let responseTime
   let totalAdTimeMilliseconds = 0
 
   const fetchFunc = async (input, init) => {
     if (!(input.url?.startsWith('https://www.youtube.com/youtubei/v1/player'))) {
-      return fetch(input, init)
+      return resilientFetch(input, init)
     }
 
-    const response = await fetch(input, init)
+    const response = await resilientFetch(input, init)
     const responseText = await response.text()
 
     responseTime = Date.now()
@@ -651,7 +798,7 @@ export async function getLocalVideoInfo(id) {
 
   const player = await Player.create(
     process.env.IS_ELECTRON ? new PlayerCache() : new UniversalCache(false),
-    (input, init) => fetch(input, init),
+    (input, init) => resilientFetch(input, init),
     undefined,
     // If we found the player ID in the HTML we can pass it in to save one request inside Player.create()
     htmlExtracts.playerId
@@ -743,10 +890,16 @@ export async function getLocalVideoInfo(id) {
   let hasTrailer = info.has_trailer
   let trailerIsAgeRestricted = info.getTrailerInfo() === null
 
+  const isBotBlocked = detectBlockSignal(info).blocked
+
   if (
     ((info.playability_status.status === 'UNPLAYABLE' || info.playability_status.status === 'LOGIN_REQUIRED') &&
       info.playability_status.reason === 'Sign in to confirm your age') ||
-    (hasTrailer && trailerIsAgeRestricted)
+    (hasTrailer && trailerIsAgeRestricted) ||
+    // Client rotation: blocks are often WEB-client-specific, and the
+    // embedded client sometimes returns usable basic info where WEB
+    // gets the bot-check page. No account/DRM bypass involved.
+    isBotBlocked
   ) {
     try {
       const webEmbeddedInnertube = await createInnertube({ clientType: ClientType.WEB_EMBEDDED })
@@ -918,8 +1071,13 @@ function extractTotalAdTimeMilliseconds(json) {
  * @param {string} id
  */
 export async function getLocalComments(id) {
-  const innertube = await createInnertube({ generateSessionLocally: false })
-  return innertube.getComments(id)
+  return withLocalRoute('comments', `local:comments:${id}`, async (clientName) => {
+    const innertube = await createInnertube({
+      generateSessionLocally: false,
+      clientType: clientTypeFromName(clientName)
+    })
+    return innertube.getComments(id)
+  })
 }
 
 // I know `type & type` is typescript syntax and not valid jsdoc but I couldn't get @extends or @augments to work
@@ -1034,27 +1192,33 @@ export async function getLocalChannelId(url, doLogError = false) {
  * @param {string} id
  */
 export async function getLocalChannel(id) {
-  const innertube = await createInnertube()
-  let result
-  try {
-    result = await innertube.getChannel(id)
-  } catch (error) {
-    if (error instanceof Utils.ChannelError) {
-      result = {
-        alert: error.message
+  return withLocalRoute('channel', `local:channel:${id}`, async (clientName) => {
+    const innertube = await createInnertube({ clientType: clientTypeFromName(clientName) })
+    let result
+    try {
+      result = await innertube.getChannel(id)
+    } catch (error) {
+      if (error instanceof Utils.ChannelError) {
+        result = {
+          alert: error.message
+        }
+      } else {
+        throw error
       }
-    } else {
-      throw error
     }
-  }
-  return result
+    return result
+  })
 }
 
 /**
  * @param {string} id
  */
 export async function getLocalChannelVideos(id) {
-  const session = await createSession()
+  return withLocalRoute('channel', `local:channel-videos:${id}`, (clientName) => getLocalChannelVideosInternal(id, clientName))
+}
+
+async function getLocalChannelVideosInternal(id, clientName) {
+  const session = await createSession({ clientType: clientTypeFromName(clientName) })
 
   try {
     const response = await session.actions.execute('/browse', {
@@ -1112,7 +1276,11 @@ export async function getLocalChannelVideos(id) {
  * @param {string} id
  */
 export async function getLocalChannelLiveStreams(id) {
-  const session = await createSession()
+  return withLocalRoute('channel', `local:channel-live:${id}`, (clientName) => getLocalChannelLiveStreamsInternal(id, clientName))
+}
+
+async function getLocalChannelLiveStreamsInternal(id, clientName) {
+  const session = await createSession({ clientType: clientTypeFromName(clientName) })
 
   try {
     const response = await session.actions.execute('/browse', {
@@ -1160,7 +1328,11 @@ export async function getLocalChannelLiveStreams(id) {
 }
 
 export async function getLocalChannelCommunity(id) {
-  const session = await createSession()
+  return withLocalRoute('channel', `local:channel-community:${id}`, (clientName) => getLocalChannelCommunityInternal(id, clientName))
+}
+
+async function getLocalChannelCommunityInternal(id, clientName) {
+  const session = await createSession({ clientType: clientTypeFromName(clientName) })
 
   try {
     const response = await session.actions.execute('/browse', {
@@ -2729,8 +2901,10 @@ function parseLocalCollaborators(collaborators) {
 }
 
 export async function getHashtagLocal(hashtag) {
-  const innertube = await createInnertube()
-  return await innertube.getHashtag(hashtag)
+  return withLocalRoute('channel', `local:hashtag:${hashtag}`, async (clientName) => {
+    const innertube = await createInnertube({ clientType: clientTypeFromName(clientName) })
+    return await innertube.getHashtag(hashtag)
+  })
 }
 
 export async function getLocalCommunityPost(postId, channelId) {

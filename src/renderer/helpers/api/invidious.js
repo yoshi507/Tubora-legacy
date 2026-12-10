@@ -4,6 +4,12 @@ import { isNullOrEmpty } from '../strings'
 import autolinker from 'autolinker'
 import { FormatUtils, Misc, Player } from 'youtubei.js'
 import { parseVideoClipsParams } from './shared'
+import {
+  detectBlockSignal,
+  routeHealth,
+  runResilient,
+  toRouteError
+} from '../resilience'
 
 /** @typedef {{url: string, width: number, height: number}} InvidiousImageObject */
 /** @typedef {{quality: string, url: string, width: number, height: number}} InvidiousThumbnailObject */
@@ -13,10 +19,47 @@ import { parseVideoClipsParams } from './shared'
 /** @typedef {{type: 'hashtag', title: string, url: string, channelCount: number, videoCount: number}} InvidiousHashtagObject */
 
 /**
+ * Temporary instance override used by the fallback ladder to try another
+ * Invidious instance without changing the user's selected instance.
+ * Not concurrency-safe by design: the ladder serialises its attempts.
+ * @type {string|null}
+ */
+let instanceOverride = null
+
+/**
+ * @param {string|null} url instance base URL, or null to clear
+ */
+export function setInvidiousInstanceOverride(url) {
+  instanceOverride = url ? url.replace(/\/$/, '') : null
+}
+
+export function getInvidiousInstanceOverride() {
+  return instanceOverride
+}
+
+/**
+ * Run `fn` against a specific Invidious instance, restoring the previous
+ * override afterwards.
+ * @template T
+ * @param {string} url
+ * @param {() => Promise<T>} fn
+ * @returns {Promise<T>}
+ */
+export async function withInvidiousInstance(url, fn) {
+  const previous = instanceOverride
+  setInvidiousInstanceOverride(url)
+  try {
+    return await fn()
+  } finally {
+    instanceOverride = previous
+  }
+}
+
+/**
  * @returns {string}
  */
 function getCurrentInstanceUrl() {
-  return store.getters.getCurrentInvidiousInstanceUrl
+  return instanceOverride ?? store.getters.getCurrentInvidiousInstanceUrl
 }
 
 /**
@@ -37,44 +80,119 @@ export function getProxyUrl(uri) {
 /**
  * @param {string | URL} url
  */
-export function invidiousFetch(url) {
-  const authorization = store.getters.getCurrentInvidiousInstanceAuthorization
+export function invidiousFetch(url, init = {}) {
+  // The stored authorization belongs to the selected instance only; never
+  // send it to an override instance during failover.
+  const authorization = instanceOverride
+    ? null
+    : store.getters.getCurrentInvidiousInstanceAuthorization
 
   if (authorization) {
     return fetch(url, {
+      ...init,
       headers: {
+        ...init.headers,
         Authorization: authorization
       }
     })
   } else {
-    return fetch(url)
+    return fetch(url, init)
   }
 }
 
 function invidiousAPICall({ resource, id = '', params = {}, doLogError = true, subResource = '' }) {
-  return new Promise((resolve, reject) => {
-    const requestUrl = getCurrentInstanceUrl() + '/api/v1/' + resource + '/' + id + (!isNullOrEmpty(subResource) ? `/${subResource}` : '') + '?' + new URLSearchParams(params).toString()
-    invidiousFetch(requestUrl)
-      .then((response) => response.json())
-      .then((json) => {
-        if (json.error !== undefined) {
-          // community is empty, no need to display error.
-          // This code can be removed when: https://github.com/iv-org/invidious/issues/3814 is reolved
-          if (json.error === 'This channel hasn\'t posted yet') {
-            resolve({ comments: [] })
-          } else {
-            throw new Error(json.error)
-          }
+  const instanceUrl = getCurrentInstanceUrl()
+  const requestUrl = instanceUrl + '/api/v1/' + resource + '/' + id + (!isNullOrEmpty(subResource) ? `/${subResource}` : '') + '?' + new URLSearchParams(params).toString()
+  const route = `invidious:${instanceUrl}`
+
+  // Timeout + dedupe + one backoff retry for transient failures, per-instance
+  // health scoring and circuit breaking (resilience.js). Block signals
+  // (403/429/bot-check) are not retried on the same instance: the fallback
+  // ladder moves to the next instance/route instead of hammering.
+  return runResilient(
+    {
+      route,
+      dedupeKey: `invidious:${requestUrl}`,
+      timeoutMs: 20_000,
+      retries: 1
+    },
+    async (_attempt, signal) => {
+      const response = await invidiousFetch(requestUrl, { signal })
+      let json = null
+      try {
+        json = await response.json()
+      } catch {
+        // Non-JSON body (proxy error page etc.): status decides below.
+      }
+
+      if (!response.ok) {
+        const error = new Error(json?.error ?? `Invidious request failed (HTTP ${response.status})`)
+        error.status = response.status
+        const retryAfter = response.headers?.get?.('retry-after')
+        if (retryAfter && !Number.isNaN(Number(retryAfter))) {
+          error.retryAfterMs = Number(retryAfter) * 1000
         }
-        resolve(json)
-      })
-      .catch((error) => {
-        if (doLogError) {
-          console.error('Invidious API error', requestUrl, error)
+        throw error
+      }
+
+      if (json?.error !== undefined) {
+        // community is empty, no need to display error.
+        // This code can be removed when: https://github.com/iv-org/invidious/issues/3814 is reolved
+        if (json.error === 'This channel hasn\'t posted yet') {
+          return { comments: [] }
         }
-        reject(error)
-      })
+        const error = new Error(json.error)
+        // Invidious surfaces upstream YouTube blocks as error strings.
+        if (detectBlockSignal(error).blocked) {
+          error.status = 403
+        }
+        throw error
+      }
+      return json
+    }
+  ).catch((error) => {
+    if (doLogError) {
+      console.error('Invidious API error', requestUrl, error)
+    }
+    throw toRouteError(error, { route })
   })
+}
+
+/**
+ * Lightweight health probe for one instance. Records route health either
+ * way so dead/blocked instances sink in the ranking.
+ * @param {string} instanceUrl
+ * @param {{timeoutMs?: number}} [options]
+ * @returns {Promise<boolean>}
+ */
+export async function checkInvidiousInstanceHealth(instanceUrl, { timeoutMs = 5000 } = {}) {
+  const instance = instanceUrl.replace(/\/$/, '')
+  const startedAt = Date.now()
+  try {
+    await withInvidiousInstance(instance, () => runResilient(
+      {
+        route: `invidious:${instance}`,
+        dedupeKey: `invidious-health:${instance}`,
+        timeoutMs,
+        retries: 0,
+        breaker: false
+      },
+      async (_attempt, signal) => {
+        const response = await invidiousFetch(`${instance}/api/v1/stats`, { signal })
+        if (!response.ok) {
+          const error = new Error(`Invidious health check failed (HTTP ${response.status})`)
+          error.status = response.status
+          throw error
+        }
+        return response
+      }
+    ))
+    routeHealth.recordSuccess(`invidious:${instance}`, { latencyMs: Date.now() - startedAt })
+    return true
+  } catch (error) {
+    routeHealth.recordFailure(`invidious:${instance}`, error)
+    return false
+  }
 }
 
 async function resolveUrl(url) {

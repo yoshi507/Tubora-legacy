@@ -1,4 +1,51 @@
 import * as db from '../index'
+import {
+  SCHEMA_VERSION,
+  SCHEMA_VERSION_SETTING_ID,
+  WriteQueue,
+  migrateCollections,
+  partitionValidRecords
+} from '../integrity.js'
+import { createLibraryBackupHandlers } from '../backup.js'
+
+// ---------------------------------------------------------------------------
+// Integrity (workstream B): serial write queues per datastore so mutations
+// from different views cannot interleave (e.g. overwrite = remove + insert
+// racing an upsert), corrupt-record quarantine on reads instead of crashes,
+// and a schema-version stamp with migration hooks (see ../integrity.js).
+// ---------------------------------------------------------------------------
+
+const writeQueues = {
+  settings: new WriteQueue(),
+  history: new WriteQueue(),
+  profiles: new WriteQueue(),
+  playlists: new WriteQueue(),
+  searchHistory: new WriteQueue(),
+  subscriptionCache: new WriteQueue()
+}
+
+/** Quarantined corrupt records, kept inspectable instead of crashing. */
+const quarantineStore = new Map()
+
+function recordQuarantine(collection, records) {
+  const { valid, quarantined } = partitionValidRecords(collection, records)
+  for (const entry of quarantined) {
+    const key = `${collection}:${entry.record?._id ?? entry.record?.videoId ?? JSON.stringify(entry.record)?.slice(0, 80)}`
+    if (!quarantineStore.has(key)) {
+      quarantineStore.set(key, entry)
+      console.warn(`[datastores] Quarantined corrupt ${collection} record:`, entry.reasons.join('; '), entry.record)
+    }
+  }
+  return valid
+}
+
+function getQuarantinedRecords() {
+  return [...quarantineStore.values()]
+}
+
+function clearQuarantinedRecords() {
+  quarantineStore.clear()
+}
 
 class Settings {
   static async find() {
@@ -35,7 +82,7 @@ class Settings {
         await this.upsert('defaultViewingMode', 'theatre')
       }
 
-      await db.settings.removeAsync({ _id: 'defaultTheatreMode' })
+      await writeQueues.settings.enqueue(() => db.settings.removeAsync({ _id: 'defaultTheatreMode' }))
     }
 
     const saveWatchedProgress = await db.settings.findOneAsync({ _id: 'saveWatchedProgress' })
@@ -45,7 +92,7 @@ class Settings {
         await this.upsert('watchedProgressSavingMode', 'never')
       }
 
-      await db.settings.removeAsync({ _id: 'saveWatchedProgress' })
+      await writeQueues.settings.enqueue(() => db.settings.removeAsync({ _id: 'saveWatchedProgress' }))
     }
 
     // In FreeTube 0.24.0, the "Screenshot Mode" setting only had two options that were represented as a toggle named "Ask path"
@@ -54,14 +101,15 @@ class Settings {
 
     if (screenshotAskPath) {
       await this.upsert('screenshotMode', screenshotAskPath.value ? 'prompt_folder' : 'default_folder')
-      await db.settings.removeAsync({ _id: 'screenshotAskPath' })
+      await writeQueues.settings.enqueue(() => db.settings.removeAsync({ _id: 'screenshotAskPath' }))
     }
 
-    return db.settings.findAsync({ _id: { $ne: 'bounds' } })
+    const records = await db.settings.findAsync({ _id: { $nin: ['bounds', SCHEMA_VERSION_SETTING_ID] } })
+    return recordQuarantine('settings', records)
   }
 
   static upsert(_id, value) {
-    return db.settings.updateAsync({ _id }, { _id, value }, { upsert: true })
+    return writeQueues.settings.enqueue(() => db.settings.updateAsync({ _id }, { _id, value }, { upsert: true }))
   }
 
   // ******************** //
@@ -96,257 +144,269 @@ class Settings {
   }
 
   static _updateBounds(value) {
-    return db.settings.updateAsync({ _id: 'bounds' }, { _id: 'bounds', value }, { upsert: true })
+    return writeQueues.settings.enqueue(() => db.settings.updateAsync({ _id: 'bounds' }, { _id: 'bounds', value }, { upsert: true }))
   }
   // ******************** //
 }
 
 class History {
-  static find() {
-    return db.history.findAsync({}).sort({ timeWatched: -1 })
+  static async find() {
+    return recordQuarantine('history', await db.history.findAsync({}).sort({ timeWatched: -1 }))
   }
 
   static upsert(record) {
-    return db.history.updateAsync({ videoId: record.videoId }, record, { upsert: true })
+    return writeQueues.history.enqueue(() => db.history.updateAsync({ videoId: record.videoId }, record, { upsert: true }))
   }
 
-  static async overwrite(records) {
-    await db.history.removeAsync({}, { multi: true })
-
-    await db.history.insertAsync(records)
+  static overwrite(records) {
+    // Remove + insert as one queued unit so no other write can interleave.
+    return writeQueues.history.enqueue(async () => {
+      await db.history.removeAsync({}, { multi: true })
+      if (records.length > 0) {
+        await db.history.insertAsync(records)
+      }
+    })
   }
 
   static updateWatchProgress(videoId, watchProgress) {
-    return db.history.updateAsync({ videoId }, { $set: { watchProgress } }, { upsert: true })
+    return writeQueues.history.enqueue(() => db.history.updateAsync({ videoId }, { $set: { watchProgress } }, { upsert: true }))
   }
 
   static updateLastViewedPlaylist(videoId, lastViewedPlaylistId, lastViewedPlaylistType, lastViewedPlaylistItemId) {
-    return db.history.updateAsync({ videoId }, { $set: { lastViewedPlaylistId, lastViewedPlaylistType, lastViewedPlaylistItemId } }, { upsert: true })
+    return writeQueues.history.enqueue(() => db.history.updateAsync({ videoId }, { $set: { lastViewedPlaylistId, lastViewedPlaylistType, lastViewedPlaylistItemId } }, { upsert: true }))
   }
 
   static unsetLastViewedPlaylistForVideos(videoIds, lastViewedPlaylistId) {
-    return db.history.updateAsync(
+    return writeQueues.history.enqueue(() => db.history.updateAsync(
       {
         videoId: { $in: videoIds },
         lastViewedPlaylistId: lastViewedPlaylistId
       },
       { $unset: { lastViewedPlaylistId: '', lastViewedPlaylistType: '', lastViewedPlaylistItemId: '' } },
       { multi: true }
-    )
+    ))
   }
 
   static unsetLastViewedPlaylists(lastViewedPlaylistIds) {
-    return db.history.updateAsync(
+    return writeQueues.history.enqueue(() => db.history.updateAsync(
       {
         lastViewedPlaylistId: { $in: lastViewedPlaylistIds }
       },
       { $unset: { lastViewedPlaylistId: '', lastViewedPlaylistType: '', lastViewedPlaylistItemId: '' } },
       { multi: true }
-    )
+    ))
   }
 
   static delete(videoId) {
-    return db.history.removeAsync({ videoId })
+    return writeQueues.history.enqueue(() => db.history.removeAsync({ videoId }))
   }
 
   static deleteAll() {
-    return db.history.removeAsync({}, { multi: true })
+    return writeQueues.history.enqueue(() => db.history.removeAsync({}, { multi: true }))
   }
 }
 
 class Profiles {
   static create(profile) {
-    return db.profiles.insertAsync(profile)
+    return writeQueues.profiles.enqueue(() => db.profiles.insertAsync(profile))
   }
 
-  static find() {
-    return db.profiles.findAsync({})
+  static async find() {
+    return recordQuarantine('profiles', await db.profiles.findAsync({}))
   }
 
   static upsert(profile) {
-    return db.profiles.updateAsync({ _id: profile._id }, profile, { upsert: true })
+    return writeQueues.profiles.enqueue(() => db.profiles.updateAsync({ _id: profile._id }, profile, { upsert: true }))
   }
 
   static addChannelToProfiles(channel, profileIds) {
     if (profileIds.length === 1) {
-      return db.profiles.updateAsync(
+      return writeQueues.profiles.enqueue(() => db.profiles.updateAsync(
         { _id: profileIds[0] },
         { $push: { subscriptions: channel } }
-      )
+      ))
     } else {
-      return db.profiles.updateAsync(
+      return writeQueues.profiles.enqueue(() => db.profiles.updateAsync(
         { _id: { $in: profileIds } },
         { $push: { subscriptions: channel } },
         { multi: true }
-      )
+      ))
     }
   }
 
   static removeChannelFromProfiles(channelId, profileIds) {
     if (profileIds.length === 1) {
-      return db.profiles.updateAsync(
+      return writeQueues.profiles.enqueue(() => db.profiles.updateAsync(
         { _id: profileIds[0] },
         { $pull: { subscriptions: { id: channelId } } }
-      )
+      ))
     } else {
-      return db.profiles.updateAsync(
+      return writeQueues.profiles.enqueue(() => db.profiles.updateAsync(
         { _id: { $in: profileIds } },
         { $pull: { subscriptions: { id: channelId } } },
         { multi: true }
-      )
+      ))
     }
   }
 
   static delete(id) {
-    return db.profiles.removeAsync({ _id: id })
+    return writeQueues.profiles.enqueue(() => db.profiles.removeAsync({ _id: id }))
   }
 }
 
 class Playlists {
   static create(playlists) {
-    return db.playlists.insertAsync(playlists)
+    return writeQueues.playlists.enqueue(() => db.playlists.insertAsync(playlists))
   }
 
-  static find() {
-    return db.playlists.findAsync({})
+  static async find() {
+    return recordQuarantine('playlists', await db.playlists.findAsync({}))
   }
 
   static upsert(playlist) {
-    return db.playlists.updateAsync({ _id: playlist._id }, { $set: playlist }, { upsert: true })
+    return writeQueues.playlists.enqueue(() => db.playlists.updateAsync({ _id: playlist._id }, { $set: playlist }, { upsert: true }))
   }
 
   static upsertVideoByPlaylistId(_id, lastUpdatedAt, videoData) {
-    return db.playlists.updateAsync(
+    return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
       { _id },
       {
         $push: { videos: videoData },
         $set: { lastUpdatedAt }
       },
       { upsert: true }
-    )
+    ))
   }
 
   static upsertVideosByPlaylistId(_id, lastUpdatedAt, videos) {
-    return db.playlists.updateAsync(
+    return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
       { _id },
       {
         $push: { videos: { $each: videos } },
         $set: { lastUpdatedAt }
       },
       { upsert: true }
-    )
+    ))
   }
 
   static delete(_id) {
-    return db.playlists.removeAsync({ _id, protected: { $ne: true } })
+    return writeQueues.playlists.enqueue(() => db.playlists.removeAsync({ _id, protected: { $ne: true } }))
   }
 
   static deleteVideoIdByPlaylistId(_id, lastUpdatedAt, videoId, playlistItemId) {
     if (playlistItemId != null) {
-      return db.playlists.updateAsync(
+      return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
         { _id },
         {
           $pull: { videos: { playlistItemId } },
           $set: { lastUpdatedAt }
         },
         { upsert: true }
-      )
+      ))
     } else if (videoId != null) {
-      return db.playlists.updateAsync(
+      return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
         { _id },
         {
           $pull: { videos: { videoId } },
           $set: { lastUpdatedAt }
         },
         { upsert: true }
-      )
+      ))
     } else {
       throw new Error(`Both videoId & playlistItemId are absent, _id: ${_id}`)
     }
   }
 
   static deleteVideoIdsByPlaylistId(_id, lastUpdatedAt, playlistItemIds) {
-    return db.playlists.updateAsync(
+    return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
       { _id },
       {
         $pull: { videos: { playlistItemId: { $in: playlistItemIds } } },
         $set: { lastUpdatedAt }
       },
       { upsert: true }
-    )
+    ))
   }
 
   static deleteAllVideosByPlaylistId(_id) {
-    return db.playlists.updateAsync(
+    return writeQueues.playlists.enqueue(() => db.playlists.updateAsync(
       { _id },
       { $set: { videos: [] } },
       { upsert: true }
-    )
+    ))
   }
 
   static deleteMultiple(ids) {
-    return db.playlists.removeAsync({ _id: { $in: ids }, protected: { $ne: true } })
+    return writeQueues.playlists.enqueue(() => db.playlists.removeAsync({ _id: { $in: ids }, protected: { $ne: true } }))
   }
 
   static deleteAll() {
-    return db.playlists.removeAsync({}, { multi: true })
+    return writeQueues.playlists.enqueue(() => db.playlists.removeAsync({}, { multi: true }))
   }
 }
 
 class SearchHistory {
-  static find() {
-    return db.searchHistory.findAsync({}).sort({ lastUpdatedAt: -1 })
+  static async find() {
+    return recordQuarantine('searchHistory', await db.searchHistory.findAsync({}).sort({ lastUpdatedAt: -1 }))
   }
 
   static upsert(searchHistoryEntry) {
-    return db.searchHistory.updateAsync({ _id: searchHistoryEntry._id }, searchHistoryEntry, { upsert: true })
+    return writeQueues.searchHistory.enqueue(() => db.searchHistory.updateAsync({ _id: searchHistoryEntry._id }, searchHistoryEntry, { upsert: true }))
   }
 
-  static async overwrite(records) {
-    await db.searchHistory.removeAsync({}, { multi: true })
-
-    await db.searchHistory.insertAsync(records)
+  static overwrite(records) {
+    return writeQueues.searchHistory.enqueue(async () => {
+      await db.searchHistory.removeAsync({}, { multi: true })
+      if (records.length > 0) {
+        await db.searchHistory.insertAsync(records)
+      }
+    })
   }
 
   static delete(_id) {
-    return db.searchHistory.removeAsync({ _id: _id })
+    return writeQueues.searchHistory.enqueue(() => db.searchHistory.removeAsync({ _id: _id }))
   }
 
   static deleteAll() {
-    return db.searchHistory.removeAsync({}, { multi: true })
+    return writeQueues.searchHistory.enqueue(() => db.searchHistory.removeAsync({}, { multi: true }))
   }
 }
 
 class SubscriptionCache {
-  static find() {
-    return db.subscriptionCache.findAsync({})
+  static async find() {
+    return recordQuarantine('subscriptionCache', await db.subscriptionCache.findAsync({}))
   }
 
   static updateVideosByChannelId(channelId, entries, timestamp) {
-    return db.subscriptionCache.updateAsync(
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.updateAsync(
       { _id: channelId },
       { $set: { videos: entries, videosTimestamp: timestamp } },
       { upsert: true }
-    )
+    ))
   }
 
   static updateLiveStreamsByChannelId(channelId, entries, timestamp) {
-    return db.subscriptionCache.updateAsync(
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.updateAsync(
       { _id: channelId },
       { $set: { liveStreams: entries, liveStreamsTimestamp: timestamp } },
       { upsert: true }
-    )
+    ))
   }
 
   static updateShortsByChannelId(channelId, entries, timestamp) {
-    return db.subscriptionCache.updateAsync(
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.updateAsync(
       { _id: channelId },
       { $set: { shorts: entries, shortsTimestamp: timestamp } },
       { upsert: true }
-    )
+    ))
   }
 
-  static async updateShortsWithChannelPageShortsByChannelId(channelId, entries) {
+  static updateShortsWithChannelPageShortsByChannelId(channelId, entries) {
+    // Read-modify-write as one queued unit.
+    return writeQueues.subscriptionCache.enqueue(() => this._updateShortsWithChannelPageShortsByChannelId(channelId, entries))
+  }
+
+  static async _updateShortsWithChannelPageShortsByChannelId(channelId, entries) {
     const doc = await db.subscriptionCache.findOneAsync({ _id: channelId }, { shorts: 1 })
 
     if (!Array.isArray(doc?.shorts)) {
@@ -383,24 +443,24 @@ class SubscriptionCache {
   }
 
   static updateCommunityPostsByChannelId(channelId, entries, timestamp) {
-    return db.subscriptionCache.updateAsync(
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.updateAsync(
       { _id: channelId },
       { $set: { communityPosts: entries, communityPostsTimestamp: timestamp } },
       { upsert: true }
-    )
+    ))
   }
 
   static deleteMultipleChannels(channelIds) {
-    return db.subscriptionCache.removeAsync({ _id: { $in: channelIds } }, { multi: true })
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.removeAsync({ _id: { $in: channelIds } }, { multi: true }))
   }
 
   static deleteAll() {
-    return db.subscriptionCache.removeAsync({}, { multi: true })
+    return writeQueues.subscriptionCache.enqueue(() => db.subscriptionCache.removeAsync({}, { multi: true }))
   }
 }
 
-function loadDatastores() {
-  return Promise.allSettled([
+async function loadDatastores() {
+  const results = await Promise.allSettled([
     db.settings.loadDatabaseAsync(),
     db.history.loadDatabaseAsync(),
     db.profiles.loadDatabaseAsync(),
@@ -408,6 +468,68 @@ function loadDatastores() {
     db.searchHistory.loadDatabaseAsync(),
     db.subscriptionCache.loadDatabaseAsync(),
   ])
+
+  // Schema stamp/migrations must never block startup.
+  try {
+    await ensureSchemaVersion()
+  } catch (error) {
+    console.error('[datastores] Schema version check failed', error)
+  }
+
+  return results
+}
+
+/**
+ * Read the schema stamp, run any pending migrations (integrity.js) and
+ * stamp the current version. A missing stamp means pre-versioning data
+ * (v0). Migration write-back only happens when a migration actually
+ * returns new collections; the v0 -> v1 migration is stamp-only.
+ */
+async function ensureSchemaVersion() {
+  const stamp = await db.settings.findOneAsync({ _id: SCHEMA_VERSION_SETTING_ID })
+  const fromVersion = Number.isInteger(stamp?.value) ? stamp.value : 0
+  if (fromVersion >= SCHEMA_VERSION) {
+    return { fromVersion, toVersion: fromVersion, migrated: false }
+  }
+
+  const collections = {
+    settings: await db.settings.findAsync({ _id: { $nin: ['bounds', SCHEMA_VERSION_SETTING_ID] } }),
+    profiles: await db.profiles.findAsync({}),
+    playlists: await db.playlists.findAsync({}),
+    history: await db.history.findAsync({}),
+    searchHistory: await db.searchHistory.findAsync({}),
+    subscriptionCache: await db.subscriptionCache.findAsync({})
+  }
+
+  const result = migrateCollections(collections, fromVersion)
+
+  if (result.collections !== collections) {
+    const stores = {
+      settings: db.settings,
+      profiles: db.profiles,
+      playlists: db.playlists,
+      history: db.history,
+      searchHistory: db.searchHistory,
+      subscriptionCache: db.subscriptionCache
+    }
+    for (const [collection, records] of Object.entries(result.collections)) {
+      if (!Array.isArray(records) || records === collections[collection]) continue
+      await writeQueues[collection].enqueue(async () => {
+        if (collection === 'settings') {
+          // Preserve window bounds + the stamp itself.
+          await db.settings.removeAsync({ _id: { $nin: ['bounds', SCHEMA_VERSION_SETTING_ID] } }, { multi: true })
+        } else {
+          await stores[collection].removeAsync({}, { multi: true })
+        }
+        if (records.length > 0) {
+          await stores[collection].insertAsync(records)
+        }
+      })
+    }
+  }
+
+  await Settings.upsert(SCHEMA_VERSION_SETTING_ID, result.toVersion)
+  return result
 }
 
 function compactAllDatastores() {
@@ -421,6 +543,15 @@ function compactAllDatastores() {
   ])
 }
 
+const libraryBackup = createLibraryBackupHandlers({
+  settings: Settings,
+  history: History,
+  profiles: Profiles,
+  playlists: Playlists,
+  searchHistory: SearchHistory,
+  subscriptionCache: SubscriptionCache
+})
+
 export {
   Settings as settings,
   History as history,
@@ -431,4 +562,9 @@ export {
 
   loadDatastores,
   compactAllDatastores,
+  ensureSchemaVersion,
+  getQuarantinedRecords,
+  clearQuarantinedRecords,
+  writeQueues,
+  libraryBackup,
 }

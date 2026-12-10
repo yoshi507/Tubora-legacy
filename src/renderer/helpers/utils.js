@@ -2,6 +2,11 @@ import { nextTick } from 'vue'
 import i18n from '../i18n/index'
 import router from '../router/index'
 import { UnsupportedPlayerActions } from '../../constants'
+import {
+  installGlobalErrorHandlers,
+  toErrorSurfaceModel,
+  toRouteError
+} from './resilience'
 
 // allowed characters in channel handle: A-Z, a-z, 0-9, -, _, .
 // https://support.google.com/youtube/answer/11585688#change_handle
@@ -1159,3 +1164,9 @@ export function throttle(func, wait) {
     }
   }
 }
+
+// --- Resilience (workstream B, additive) ---
+// Re-exported here so existing utils importers can reach the error
+// boundary / structured-error helpers without a second import path.
+// The implementation lives in ./resilience.js.
+export { installGlobalErrorHandlers, toErrorSurfaceModel, toRouteError }

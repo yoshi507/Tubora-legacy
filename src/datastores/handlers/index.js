@@ -6,3 +6,4 @@ export {
   searchHistory as DBSearchHistoryHandlers,
   subscriptionCache as DBSubscriptionCacheHandlers,
 } from 'DB_HANDLERS_ELECTRON_RENDERER_OR_WEB'
+export { libraryBackup } from 'DB_HANDLERS_ELECTRON_RENDERER_OR_WEB'

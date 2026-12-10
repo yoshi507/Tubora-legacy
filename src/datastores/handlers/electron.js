@@ -1,4 +1,5 @@
 import { DBActions } from '../../constants'
+import { createLibraryBackupHandlers } from '../backup.js'
 
 class Settings {
   static find() {
@@ -209,7 +210,18 @@ class SubscriptionCache {
   }
 }
 
+// Backup/restore over the existing IPC handler interface (no new IPC actions).
+const libraryBackup = createLibraryBackupHandlers({
+  settings: Settings,
+  history: History,
+  profiles: Profiles,
+  playlists: Playlists,
+  searchHistory: SearchHistory,
+  subscriptionCache: SubscriptionCache
+})
+
 export {
+  libraryBackup,
   Settings as settings,
   History as history,
   Profiles as profiles,
