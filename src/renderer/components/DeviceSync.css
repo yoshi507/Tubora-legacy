@@ -69,3 +69,77 @@
 .deviceSyncScannerActive {
   display: block;
 }
+
+.deviceSyncHeading {
+  font-size: 1.05em;
+  margin-block: 22px 4px;
+}
+
+.deviceSyncCheckbox {
+  align-items: flex-start;
+  display: flex;
+  gap: 10px;
+  margin-block: 8px;
+}
+
+.deviceSyncCheckbox input {
+  block-size: 20px;
+  flex: none;
+  inline-size: 20px;
+  margin-block-start: 2px;
+}
+
+.deviceSyncDeviceList,
+.deviceSyncLogList {
+  list-style: none;
+  margin-block: 8px;
+  padding-inline-start: 0;
+}
+
+.deviceSyncDevice {
+  align-items: center;
+  background: color-mix(in srgb, var(--primary-color) 6%, transparent);
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-block: 8px;
+  padding-block: 10px;
+  padding-inline: 12px;
+}
+
+.deviceSyncDeviceRevoked {
+  opacity: 0.55;
+}
+
+.deviceSyncDeviceMain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-inline-size: 0;
+}
+
+.deviceSyncDeviceName {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--primary-text-color);
+  font: inherit;
+  font-weight: 600;
+  padding-block: 4px;
+  padding-inline: 6px;
+}
+
+.deviceSyncDeviceName:focus {
+  background: var(--search-bar-color);
+  border-color: color-mix(in srgb, var(--primary-text-color) 16%, transparent);
+  outline: 2px solid var(--primary-color);
+  outline-offset: 1px;
+}
+
+.deviceSyncLogEntry {
+  border-block-end: 1px solid color-mix(in srgb, var(--primary-text-color) 10%, transparent);
+  color: var(--secondary-text-color);
+  font-size: 0.9em;
+  padding-block: 6px;
+}
