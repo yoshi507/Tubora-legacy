@@ -727,7 +727,7 @@ export default defineComponent({
           let errorText
 
           if (playabilityStatus.reason === BOT_MESSAGE || playabilityStatus.reason === 'Please sign in') {
-            this.showProxyHelp = !!process.env.IS_ELECTRON
+            this.showProxyHelp = true
             errorText = this.t('Video.IP block')
           } else {
             errorText = `[${playabilityStatus.status}] ${playabilityStatus.reason}`
@@ -967,7 +967,7 @@ export default defineComponent({
           if (!this.thumbnail) {
             this.thumbnail = this.getUnavailableVideoThumbnail()
           }
-          this.showProxyHelp = !!process.env.IS_ELECTRON && (err.message === this.t('Video.IP block') || /sign in to confirm.*not a bot|please sign in/i.test(err.message || ''))
+          this.showProxyHelp = (err.message === this.t('Video.IP block') || /sign in to confirm.*not a bot|please sign in/i.test(err.message || ''))
           this.errorMessage = err.message || err.toString()
         }
       }
@@ -1608,7 +1608,7 @@ export default defineComponent({
               return
             }
 
-            this.showProxyHelp = !!process.env.IS_ELECTRON
+            this.showProxyHelp = true
 
             if (this.videoGenreIsMusic) {
               this.errorMessage = '[BAD_HTTP_STATUS: 403] Potential causes: IP block, streaming URL deciphering failed or music video geo-block'

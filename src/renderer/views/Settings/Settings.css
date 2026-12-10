@@ -332,3 +332,10 @@
   }
 
 }
+
+.licenceFooter {
+  margin-block: 20px 8px;
+  text-align: center;
+  font-size: var(--text-sm);
+  opacity: 0.75;
+}

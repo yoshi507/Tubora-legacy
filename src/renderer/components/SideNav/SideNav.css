@@ -254,7 +254,6 @@
   }
 
   hr,
-  .mobileHidden,
   .refreshIcon {
     display: none;
   }
@@ -317,7 +316,8 @@
   .navLabel {
     inline-size: 100%;
     margin: 0;
-    font-size: 10px;
+    font-size: clamp(9px, 2.7vi, 11px);
+    letter-spacing: -0.02em;
     line-height: 1.15;
     text-align: center;
     white-space: nowrap;
@@ -336,20 +336,15 @@
   .hiddenLabels .navLabel {
     display: block;
   }
-}
 
-@media only screen and (width <= 400px) {
-  /* Hide settings so that they appear in the more dropdown on smaller screens */
-  .smallMobileOnlyHidden {
+  /* Must come last: .navOption{display:flex} above otherwise resurrects
+     desktop-only items (Channels/Popular/Settings) in the bottom bar. */
+  .sideNav .mobileHidden,
+  .sideNav .navOption.mobileHidden {
     display: none;
   }
 }
 
-@media only screen and (width > 400px) {
-  .smallMobileOnlyHidden {
-    display: block;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .sideNav,

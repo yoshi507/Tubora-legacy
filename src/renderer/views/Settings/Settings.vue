@@ -150,6 +150,14 @@
             :data-section="section.type"
           />
         </div>
+        <!-- eslint-disable @intlify/vue-i18n/no-raw-text -->
+        <p class="licenceFooter">
+          Tubora is a fork of
+          <a href="https://github.com/FreeTubeApp/FreeTube">FreeTube</a>,
+          licensed under the
+          <a href="https://www.gnu.org/licenses/agpl-3.0.en.html">AGPLv3</a>.
+        </p>
+        <!-- eslint-enable @intlify/vue-i18n/no-raw-text -->
       </div>
     </template>
     <PasswordDialog

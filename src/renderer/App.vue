@@ -765,10 +765,6 @@ function handleDragStart(event) {
       transformedURL.pathname = '/account'
       transformed = true
       break
-    case 'about':
-      transformedURL.pathname = '/about'
-      transformed = true
-      break
     case 'popular':
       transformedURL = new URL(`${currentInvidiousInstanceUrl.value}/feed/popular`)
       transformed = true

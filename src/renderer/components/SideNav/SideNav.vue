@@ -140,7 +140,7 @@
       </router-link>
       <hr>
       <router-link
-        class="navOption mobileShow smallMobileOnlyHidden"
+        class="navOption mobileHidden"
         role="button"
         to="/settings"
         :title="settingsTitle"
@@ -158,27 +158,6 @@
           class="navLabel"
         >
           {{ $t('Settings.Settings') }}
-        </p>
-      </router-link>
-      <router-link
-        class="navOption mobileHidden"
-        role="button"
-        to="/about"
-        :title="$t('About.About')"
-      >
-        <div
-          class="thumbnailContainer"
-        >
-          <FontAwesomeIcon
-            :icon="['fas', 'info-circle']"
-            class="navIcon"
-            :class="applyNavIconExpand"
-          />
-        </div>
-        <p
-          class="navLabel"
-        >
-          {{ $t("About.About") }}
         </p>
       </router-link>
       <hr>

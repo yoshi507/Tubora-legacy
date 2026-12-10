@@ -30,9 +30,9 @@
     </div>
     <div class="videoMetrics">
       <div class="datePublishedAndViewCount">
-        {{ publishedString }} {{ dateString }}
+        <span v-if="hasPublishedDate">{{ publishedString }} {{ dateString }}</span>
         <template
-          v-if="!hideVideoViews"
+          v-if="!hideVideoViews && parsedViewCount != null"
         >
           <span class="seperator">• </span><span class="videoViews">{{ parsedViewCount }}</span>
         </template>
@@ -309,7 +309,15 @@ const parsedViewCount = computed(() => {
   return t('Global.Counts.View Count', { count: formatNumber(props.viewCount) }, props.viewCount)
 })
 
+const hasPublishedDate = computed(() => {
+  return typeof props.published === 'number' && Number.isFinite(props.published) && props.published > 0
+})
+
 const dateString = computed(() => {
+  if (!hasPublishedDate.value) {
+    return ''
+  }
+
   const locales = getLocalesWithFallback(locale.value)
   const formatter = new Intl.DateTimeFormat(locales, { dateStyle: 'medium' })
   const localeDateString = formatter.format(props.published)

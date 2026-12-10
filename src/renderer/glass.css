@@ -170,8 +170,18 @@ body {
 
 @media (width <= 680px) {
   body {
-    /* Fixed-attachment gradients repaint on scroll on Android; scroll them. */
+    /* Fixed-attachment gradients repaint on scroll on Android; scroll them.
+       Stronger wash than desktop: on a phone the pale desktop gradient
+       behind near-opaque white cards read as flat white, not glass. */
     background-attachment: scroll;
+    background-image:
+      radial-gradient(ellipse 34rem 22rem at -10% -4%, color-mix(in srgb, var(--tubora-accent) 34%, transparent), transparent 62%),
+      radial-gradient(ellipse 30rem 20rem at 112% 16%, color-mix(in srgb, var(--tubora-accent-2) 26%, transparent), transparent 60%),
+      radial-gradient(ellipse 32rem 24rem at 50% 108%, color-mix(in srgb, var(--tubora-accent-strong) 24%, transparent), transparent 65%);
+  }
+
+  :root[data-glass='off'] body {
+    background-image: none;
   }
 }
 

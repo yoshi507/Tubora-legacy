@@ -37,7 +37,8 @@
   border-radius: var(--glass-radius-lg);
   box-shadow: var(--glass-specular), var(--glass-shadow-lg);
   inset-block-end: calc(var(--glass-nav-height) + var(--glass-bar-offset) * 2 + var(--safe-bottom));
-  inline-size: 180px;
+  inline-size: min(220px, calc(100vi - 24px));
+  inset-inline-end: calc(var(--glass-bar-offset) + var(--safe-end));
   padding: 6px;
   z-index: 6;
 }
@@ -88,11 +89,13 @@
     justify-content: flex-start;
   }
 
+
   .navLabel {
     margin: 0;
     inline-size: 100%;
     text-align: center;
-    font-size: 10px;
+    font-size: clamp(9px, 2.7vi, 11px);
+    letter-spacing: -0.02em;
     line-height: 1.15;
     white-space: nowrap;
     overflow: hidden;
@@ -118,17 +121,14 @@
   .closed .navIconExpand {
     block-size: 1.3em;
   }
-}
 
-@media only screen and (width <= 400px) {
-  /* Show settings in more dropdown on smaller screens */
-  .smallMobileOnlyShow {
-    display: block;
+  .moreOptionContainer .navLabel {
+    inline-size: auto;
+    text-align: start;
+    font-size: 14px;
   }
-}
 
-@media only screen and (width > 400px) {
-  .smallMobileOnlyShow {
-    display: none;
+  .moreOptionContainer .navIcon {
+    font-size: 17px;
   }
 }
