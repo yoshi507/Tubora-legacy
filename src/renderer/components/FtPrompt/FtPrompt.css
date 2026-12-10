@@ -4,7 +4,8 @@
   inset-inline-start: 0;
   inline-size: 100%;
   block-size: 100%;
-  background-color: rgb(0 0 0 / 70%);
+  background-color: rgb(4 10 24 / 46%);
+  backdrop-filter: blur(10px) saturate(140%);
 
   /* Higher than components like playlist info */
   z-index: 201;
@@ -18,6 +19,12 @@
 .promptCard {
   overflow-block: scroll;
   max-block-size: 95%;
+  background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-xl);
+  box-shadow: var(--glass-specular), var(--glass-shadow-lg);
 }
 
 .promptCard.autosize {
@@ -68,5 +75,42 @@
   .promptCard.slim {
     max-inline-size: 80%;
     inset-inline-start: 10%;
+  }
+}
+
+@media only screen and (width <= 680px) {
+  .prompt {
+    padding: var(--glass-bar-offset);
+    padding-block-end: calc(var(--glass-bar-offset) + var(--safe-bottom));
+    justify-content: flex-end;
+  }
+
+  .promptCard,
+  .promptCard.slim,
+  .promptCard.readable-width {
+    inline-size: 100%;
+    max-inline-size: 100%;
+    inset-inline-start: 0;
+    margin-inline: 0;
+    border-radius: var(--glass-radius-xl);
+    max-block-size: calc(100dvb - var(--safe-top) - var(--glass-bar-offset) * 2);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .promptCard {
+    animation: tubora-sheet-in var(--glass-motion);
+  }
+}
+
+@keyframes tubora-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
   }
 }

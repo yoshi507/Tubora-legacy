@@ -1,28 +1,29 @@
 .ft-card {
-  background-color: color-mix(in srgb, var(--card-bg-color) var(--tubora-glass-opacity), transparent);
-  border: 1px solid color-mix(in srgb, var(--primary-text-color) 7%, transparent);
-  border-radius: 16px;
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
   margin: 8px;
   padding-block: 3px 16px;
   padding-inline: 16px;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 7%);
-  backdrop-filter: blur(var(--tubora-glass-blur)) saturate(135%);
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+  backdrop-filter: var(--glass-filter-soft);
 }
 
 @media (prefers-reduced-motion: no-preference) {
   .ft-card {
-    transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+    transition: border-color var(--glass-motion), box-shadow var(--glass-motion);
   }
 
   .ft-card:hover {
-    border-color: color-mix(in srgb, var(--primary-color) 24%, transparent);
-    box-shadow: 0 12px 30px rgb(0 0 0 / 11%);
+    border-color: color-mix(in srgb, var(--tubora-accent) 32%, transparent);
+    box-shadow: var(--glass-specular), var(--glass-shadow);
   }
 }
 
 @media (width <= 680px) {
   .ft-card {
-    border-radius: 13px;
+    border-radius: var(--glass-radius-md);
     margin: 6px;
     padding-inline: 12px;
   }

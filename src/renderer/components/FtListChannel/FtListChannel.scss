@@ -10,10 +10,12 @@
 .ft-list-channel {
   &.grid {
     align-items: center;
-    background: color-mix(in srgb, var(--card-bg-color) 72%, transparent);
-    border: 1px solid color-mix(in srgb, var(--primary-text-color) 8%, transparent);
-    border-radius: 16px;
-    box-shadow: 0 5px 18px rgb(0 0 0 / 5%);
+    background-color: var(--glass-tint-soft);
+    background-image: var(--glass-sheen);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--glass-radius-lg);
+    box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+    backdrop-filter: var(--glass-filter-soft);
     min-inline-size: 0;
     padding-block: 14px;
     padding-inline: 10px;
@@ -51,8 +53,8 @@
 
     @media (hover: hover) and (prefers-reduced-motion: no-preference) {
       &:hover {
-        border-color: color-mix(in srgb, var(--primary-color) 36%, transparent);
-        box-shadow: 0 12px 28px rgb(0 0 0 / 12%);
+        border-color: color-mix(in srgb, var(--tubora-accent) 40%, transparent);
+        box-shadow: var(--glass-specular), var(--glass-shadow);
         transform: translateY(-3px);
       }
     }
@@ -79,6 +81,10 @@
   }
 
   &.list {
+    border-radius: var(--glass-radius-md);
+    border: 1px solid transparent;
+    transition: background-color var(--glass-motion), border-color var(--glass-motion);
+
     .infoAndSubscribe {
       .channelSubscribeButton {
         margin-block: auto;
@@ -91,4 +97,12 @@
 .handle {
   color: inherit;
   text-decoration: none;
+}
+
+/* Tubora channel list rows */
+.ft-list-channel.list:hover,
+.ft-list-channel.list:focus-within {
+  background-color: var(--glass-tint-soft);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-specular);
 }

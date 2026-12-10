@@ -9,3 +9,7 @@
 .tertiary-color {
   fill: var(--logo-tertiary-color);
 }
+
+svg {
+  filter: drop-shadow(0 4px 14px color-mix(in srgb, var(--tubora-accent) 35%, transparent));
+}

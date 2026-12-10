@@ -3,3 +3,95 @@
 .blur {
   filter: blur(20px);
 }
+
+/* Tubora playlist cards (markup reuses .ft-list-video, but FtListVideo's
+   scoped styles do not apply here, so the glass card is defined locally) */
+.ft-list-video.grid {
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  overflow: hidden;
+  padding: 9px;
+  min-inline-size: 0;
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+  backdrop-filter: var(--glass-filter-soft);
+  transition: border-color var(--glass-motion), box-shadow var(--glass-motion), transform var(--glass-motion);
+}
+
+.ft-list-video.grid .videoThumbnail {
+  position: relative;
+  border-radius: 11px;
+  overflow: hidden;
+  padding-block-end: 9px;
+}
+
+.ft-list-video.grid .thumbnailImage {
+  display: block;
+  inline-size: 100%;
+  border-radius: 11px;
+  aspect-ratio: 16/9 auto;
+}
+
+.ft-list-video.grid .videoCountContainer {
+  border-radius: 0 11px 11px 0;
+  background-color: rgb(10 13 20 / 72%);
+  backdrop-filter: blur(8px);
+  color: #fff;
+}
+
+.ft-list-video.grid .info {
+  padding-inline: 2px;
+}
+
+.ft-list-video.grid .title {
+  font-size: clamp(14px, 1.1vi, 16px);
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: var(--tracking-snug);
+}
+
+.ft-list-video.grid .infoLine {
+  color: var(--secondary-text-color);
+  font-size: var(--text-sm);
+  margin-block-start: 4px;
+}
+
+.ft-list-video.list {
+  border-radius: var(--glass-radius-md);
+  border: 1px solid transparent;
+  transition: background-color var(--glass-motion), border-color var(--glass-motion);
+}
+
+.ft-list-video.list:hover,
+.ft-list-video.list:focus-within {
+  background-color: var(--glass-tint-soft);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-specular);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .ft-list-video.grid:hover {
+    border-color: color-mix(in srgb, var(--tubora-accent) 40%, transparent);
+    box-shadow: var(--glass-specular), var(--glass-shadow);
+    transform: translateY(-3px);
+  }
+}
+
+@media (width <= 680px) {
+  .ft-list-video.grid {
+    border-radius: var(--glass-radius-md);
+    padding: 6px;
+  }
+
+  .ft-list-video.grid .title {
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ft-list-video.grid,
+  .ft-list-video.list {
+    transition: none;
+  }
+}

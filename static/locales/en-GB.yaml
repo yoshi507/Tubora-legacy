@@ -394,6 +394,10 @@ Settings:
     UI Scale: UI Scale
     Glass Blur: Glass blur
     Glass Transparency: Glass transparency
+    Liquid Glass: Liquid glass
+    Liquid Glass Full: Full
+    Liquid Glass Reduced: Reduced (no blur)
+    Liquid Glass Off: Off
     Disable Smooth Scrolling: Disable smooth scrolling
     Expand Side Bar by Default: Expand side bar by default
     Hide Side Bar Labels: Hide side bar labels

@@ -365,6 +365,10 @@ Settings:
     UI Scale: UI Scale
     Glass Blur: Glass blur
     Glass Transparency: Glass transparency
+    Liquid Glass: Liquid glass
+    Liquid Glass Full: Full
+    Liquid Glass Reduced: Reduced (no blur)
+    Liquid Glass Off: Off
     Hide Side Bar Labels: Hide Side Bar Labels
     Hide FreeTube Header Logo: Hide Tubora Header Logo
     Base Theme:

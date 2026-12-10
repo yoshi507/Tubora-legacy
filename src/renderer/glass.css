@@ -1,0 +1,307 @@
+/*
+  Tubora liquid-glass design system
+  ---------------------------------
+  Imported first from themes.css (global, unscoped). Component styles consume
+  the --glass-* tokens defined here; they must not hard-code blur/tint values.
+
+  Modes (set as data-glass on <html> by TopNav.vue from the `liquidGlass`
+  setting; see ThemeSettings.vue):
+    full    - default. Translucent tint + backdrop blur/saturate + specular
+              edge + ambient colour wash behind the app.
+    reduced - same shapes/tints, but backdrop-filter is fully disabled
+              everywhere (low-end Android / jank escape hatch) and tints get
+              more opaque so text stays readable without the blur.
+    off     - opaque surfaces, no sheen/specular/ambient wash, no
+              backdrop-filter. Closest to the classic flat layout.
+
+  The pre-existing Glass Transparency / Glass Blur sliders keep working in
+  `full` mode: their side effects set --tubora-glass-opacity /
+  --tubora-glass-blur inline on <body>, and the tokens below derive from them.
+*/
+
+/*************** BRAND + SCALE TOKENS (mode independent) ***************/
+
+:root {
+  /* Tubora identity: electric blue, independent of the inherited colour themes */
+  --tubora-accent: #2f8bff;
+  --tubora-accent-strong: #0b6bff;
+  --tubora-accent-2: #38e1ff;
+  --tubora-accent-ink: #fff;
+
+  /* Typography scale */
+  --text-xs: 0.6875rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.3125rem;
+  --text-display: 1.75rem;
+  --tracking-tight: -0.02em;
+  --tracking-snug: -0.012em;
+
+  /* Radii */
+  --glass-radius-sm: 10px;
+  --glass-radius-md: 14px;
+  --glass-radius-lg: 20px;
+  --glass-radius-xl: 26px;
+  --glass-radius-pill: 999px;
+
+  /* Floating chrome geometry (shared by TopNav / SideNav / App.css offsets) */
+  --glass-bar-height: 60px;
+  --glass-bar-offset: 10px;
+  --glass-nav-height: 64px;
+
+  /* Safe areas (viewport-fit=cover is already set in src/index.ejs) */
+  /* stylelint-disable length-zero-no-unit */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-start: env(safe-area-inset-left, 0px);
+  --safe-end: env(safe-area-inset-right, 0px);
+  /* stylelint-enable length-zero-no-unit */
+
+  --glass-motion: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*************** GLASS TOKENS: FULL (default, also pre-JS) ***************/
+
+body {
+  /* User sliders (settings side effects write these inline on <body>) */
+  --glass-opacity: var(--tubora-glass-opacity, 78%);
+  --glass-blur: var(--tubora-glass-blur, 22px);
+  --glass-blur-soft: calc(var(--glass-blur) * 0.55);
+  --glass-saturate: 185%;
+  --glass-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate)) brightness(1.05);
+  --glass-filter-soft: blur(var(--glass-blur-soft)) saturate(155%) brightness(1.03);
+
+  /* Tints derived from the active theme's card colour so every base theme
+     (light/dark/black/catppuccin/...) keeps its own hue under the glass. */
+  --glass-tint: color-mix(in srgb, var(--card-bg-color) var(--glass-opacity), transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--card-bg-color) min(95%, calc(var(--glass-opacity) + 15%)), transparent);
+  --glass-tint-soft: color-mix(in srgb, var(--card-bg-color) calc(var(--glass-opacity) * 0.72), transparent);
+  --glass-tint-accent: color-mix(in srgb, var(--tubora-accent) 18%, transparent);
+  --glass-tint-accent-strong: color-mix(in srgb, var(--tubora-accent) 30%, transparent);
+
+  /* Edges: hairline border + specular (light-catching) inset highlights */
+  --glass-border: color-mix(in srgb, var(--primary-text-color) 13%, transparent);
+  --glass-border-strong: color-mix(in srgb, var(--primary-text-color) 22%, transparent);
+  --glass-specular:
+    inset 0 1px 0 color-mix(in srgb, #fff 50%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--primary-text-color) 7%, transparent);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 20%), rgb(255 255 255 / 4%) 42%, transparent 62%);
+
+  /* Depth */
+  --glass-shadow-sm: 0 4px 14px rgb(2 12 32 / 9%);
+  --glass-shadow: 0 12px 32px rgb(2 12 32 / 14%), 0 2px 8px rgb(2 12 32 / 8%);
+  --glass-shadow-lg: 0 24px 56px rgb(2 12 32 / 22%), 0 4px 14px rgb(2 12 32 / 10%);
+  --glass-focus-ring: 0 0 0 3px color-mix(in srgb, var(--tubora-accent) 45%, transparent);
+
+  /* Ambient colour wash: what the glass refracts. Without it the blur is
+     invisible (the flat-white Android screenshot problem). */
+  background-image:
+    radial-gradient(ellipse 60rem 34rem at 6% -6%, color-mix(in srgb, var(--tubora-accent) 20%, transparent), transparent 62%),
+    radial-gradient(ellipse 52rem 30rem at 102% 8%, color-mix(in srgb, var(--tubora-accent-2) 14%, transparent), transparent 60%),
+    radial-gradient(ellipse 44rem 28rem at 50% 112%, color-mix(in srgb, var(--tubora-accent-strong) 12%, transparent), transparent 65%);
+  background-attachment: fixed;
+  font-size: var(--text-base);
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-block: none;
+}
+
+/*************** GLASS TOKENS: REDUCED ***************/
+
+/* No backdrop-filter at all; compensate with opacity so contrast holds. */
+
+:root[data-glass='reduced'] body {
+  --glass-filter: none;
+  --glass-filter-soft: none;
+  --glass-tint: color-mix(in srgb, var(--card-bg-color) min(96%, calc(var(--glass-opacity) + 16%)), transparent);
+  --glass-tint-strong: color-mix(in srgb, var(--card-bg-color) 97%, transparent);
+  --glass-tint-soft: color-mix(in srgb, var(--card-bg-color) min(92%, calc(var(--glass-opacity) + 8%)), transparent);
+  --glass-sheen: linear-gradient(135deg, rgb(255 255 255 / 10%), transparent 55%);
+  --glass-shadow-sm: 0 3px 10px rgb(2 12 32 / 8%);
+  --glass-shadow: 0 8px 22px rgb(2 12 32 / 11%);
+  --glass-shadow-lg: 0 16px 38px rgb(2 12 32 / 16%);
+}
+
+/*************** GLASS TOKENS: OFF ***************/
+
+:root[data-glass='off'] body {
+  --glass-filter: none;
+  --glass-filter-soft: none;
+  --glass-tint: var(--card-bg-color);
+  --glass-tint-strong: var(--card-bg-color);
+  --glass-tint-soft: var(--secondary-card-bg-color);
+  --glass-tint-accent: color-mix(in srgb, var(--tubora-accent) 14%, var(--card-bg-color));
+  --glass-tint-accent-strong: color-mix(in srgb, var(--tubora-accent) 24%, var(--card-bg-color));
+  --glass-border: color-mix(in srgb, var(--primary-text-color) 16%, transparent);
+  --glass-specular: 0 0 0 transparent;
+  --glass-sheen: none;
+  --glass-shadow-sm: 0 1px 3px rgb(2 12 32 / 10%);
+  --glass-shadow: 0 2px 8px rgb(2 12 32 / 12%);
+  --glass-shadow-lg: 0 8px 24px rgb(2 12 32 / 16%);
+
+  background-image: none;
+}
+
+/*
+  Hard guarantee for reduced/off (and reduced-transparency below): no element
+  anywhere in the app - including components outside this workstream, e.g.
+  player overlays - keeps a backdrop-filter. This is the performance and
+  accessibility escape hatch, so it intentionally wins over component CSS.
+*/
+/* stylelint-disable declaration-no-important */
+:root[data-glass='reduced'] *,
+:root[data-glass='off'] * {
+  backdrop-filter: none !important;
+  /* stylelint-disable-next-line property-no-vendor-prefix */
+  -webkit-backdrop-filter: none !important;
+}
+/* stylelint-enable declaration-no-important */
+
+/* Engines without backdrop-filter (old Android WebViews): stay readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  body {
+    --glass-tint: color-mix(in srgb, var(--card-bg-color) 94%, transparent);
+    --glass-tint-strong: var(--card-bg-color);
+    --glass-tint-soft: color-mix(in srgb, var(--card-bg-color) 88%, transparent);
+  }
+}
+
+/*************** IDENTITY *****************/
+
+@media (width <= 680px) {
+  body {
+    /* Fixed-attachment gradients repaint on scroll on Android; scroll them. */
+    background-attachment: scroll;
+  }
+}
+
+h1 {
+  font-size: var(--text-display);
+  font-weight: 750;
+  letter-spacing: var(--tracking-tight);
+}
+
+h2 {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: var(--tracking-tight);
+}
+
+h3 {
+  font-size: var(--text-lg);
+  font-weight: 650;
+  letter-spacing: var(--tracking-snug);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--tubora-accent) 38%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--tubora-accent);
+  outline-offset: 2px;
+}
+
+/*************** GLOBAL GLASS SURFACES (not owned components) ***************/
+
+/* Settings sections: previously styled from themes.css, now token-driven. */
+.settingsSection {
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+  backdrop-filter: var(--glass-filter-soft);
+  overflow: clip;
+  margin-block-end: 16px;
+}
+
+.settingsSection .sectionHeader {
+  padding-block: 10px;
+  padding-inline: 16px;
+}
+
+.settingsSection .sectionTitle {
+  font-size: var(--text-lg);
+  font-weight: 700;
+  letter-spacing: var(--tracking-snug);
+}
+
+.settingsSection .sectionBody {
+  background-color: color-mix(in srgb, var(--card-bg-color) 45%, transparent);
+  border-block-start: 1px solid var(--glass-border);
+}
+
+:root[data-glass='off'] .settingsSection .sectionBody {
+  background-color: var(--card-bg-color);
+}
+
+/*
+  Pull/refresh bar (FtRefreshWidget, not owned here): restyle as a floating
+  glass strip under the floating top bar. `body .app` prefix is needed to
+  outrank that component's scoped styles; keep in sync with TopNav geometry.
+*/
+body .app .floatingRefreshSection {
+  inset-block-start: calc(var(--glass-bar-height) + var(--glass-bar-offset) * 2);
+  margin-inline: var(--glass-bar-offset);
+  inline-size: calc(100% - 80px - var(--glass-bar-offset) * 2);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+  backdrop-filter: var(--glass-filter);
+  min-block-size: 44px;
+}
+
+@media (width <= 680px) {
+  body .app .floatingRefreshSection {
+    inset-block-start: calc(var(--safe-top) + var(--glass-bar-height) + var(--glass-bar-offset) * 2);
+    inline-size: calc(100% - var(--glass-bar-offset) * 2);
+    margin-inline: var(--glass-bar-offset);
+  }
+
+  .settingsSection {
+    border-radius: var(--glass-radius-md);
+    margin-block-end: 12px;
+  }
+}
+
+/*************** ACCESSIBILITY MODES ***************/
+
+/* OS-level "reduce transparency" behaves like the reduced glass mode. */
+@media (prefers-reduced-transparency: reduce) {
+  body {
+    --glass-filter: none;
+    --glass-filter-soft: none;
+    --glass-tint: color-mix(in srgb, var(--card-bg-color) 96%, transparent);
+    --glass-tint-strong: var(--card-bg-color);
+    --glass-tint-soft: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+    --glass-sheen: none;
+
+    background-image: none;
+  }
+
+  /* stylelint-disable declaration-no-important */
+  * {
+    backdrop-filter: none !important;
+    /* stylelint-disable-next-line property-no-vendor-prefix */
+    -webkit-backdrop-filter: none !important;
+  }
+  /* stylelint-enable declaration-no-important */
+}
+
+@media (prefers-contrast: more) {
+  body {
+    --glass-border: color-mix(in srgb, var(--primary-text-color) 45%, transparent);
+    --glass-border-strong: color-mix(in srgb, var(--primary-text-color) 60%, transparent);
+    --glass-tint: color-mix(in srgb, var(--card-bg-color) 96%, transparent);
+    --glass-tint-soft: color-mix(in srgb, var(--card-bg-color) 94%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --glass-motion: 0ms;
+  }
+}

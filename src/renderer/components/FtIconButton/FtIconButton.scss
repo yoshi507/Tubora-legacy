@@ -9,6 +9,7 @@
 }
 
 .iconButton {
+  box-sizing: border-box;
   background-color: transparent;
   border-radius: 50%;
   border-style: none;
@@ -22,20 +23,24 @@
   }
 
   &.base {
-    background-color: var(--card-bg-color);
+    background-color: var(--glass-tint);
+    background-image: var(--glass-sheen);
+    backdrop-filter: var(--glass-filter-soft);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-specular), var(--glass-shadow-sm);
     color: var(--primary-text-color);
 
     &:not(.disabled) {
       &:hover,
       &:focus-visible,
       &.pressed {
-        background-color: var(--side-nav-hover-color);
+        background-color: var(--glass-tint-accent);
         color: var(--side-nav-hover-text-color);
       }
 
       &.active {
-        background-color: var(--side-nav-active-color);
-        color: var(--side-nav-active-text-color);
+        background-color: var(--glass-tint-accent-strong);
+        color: var(--tubora-accent-strong);
       }
     }
   }
@@ -56,6 +61,8 @@
 
   &.primary {
     background-color: var(--primary-color);
+    background-image: var(--glass-sheen);
+    box-shadow: var(--glass-specular), var(--glass-shadow-sm);
     color: var(--text-with-main-color);
 
     &:not(.disabled) {
@@ -74,6 +81,8 @@
 
   &.secondary {
     background-color: var(--accent-color);
+    background-image: var(--glass-sheen);
+    box-shadow: var(--glass-specular), var(--glass-shadow-sm);
     color: var(--text-with-accent-color);
 
     &:not(.disabled) {
@@ -129,8 +138,14 @@
 }
 
 .iconDropdown {
-  background-color: var(--side-nav-color);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 50%);
+  background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-md);
+  box-shadow: var(--glass-specular), var(--glass-shadow-lg);
+  padding: 5px;
+  overflow: clip;
   color: var(--secondary-text-color);
   display: inline;
   font-size: 12px;
@@ -176,8 +191,11 @@
   .listItem {
     cursor: pointer;
     margin: 0;
-    padding-block: 8px;
-    padding-inline: 10px;
+    padding-block: 10px;
+    padding-inline: 12px;
+    min-block-size: 44px;
+    box-sizing: border-box;
+    border-radius: var(--glass-radius-sm);
     text-align: start;
     transition: background 0.2s ease-out;
     white-space: nowrap;
@@ -186,9 +204,8 @@
     &:focus-visible,
     &.pressed,
     &.active {
-      background-color: var(--side-nav-hover-color);
+      background-color: var(--glass-tint-accent);
       color: var(--side-nav-hover-text-color);
-      transition: background 0.2s ease-in;
     }
 
     &.active {
@@ -210,5 +227,12 @@
     // Too "visible" with current color
     opacity: 0.5;
     inline-size: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .iconButton {
+    min-inline-size: 44px;
+    min-block-size: 44px;
   }
 }

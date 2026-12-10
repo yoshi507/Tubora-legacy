@@ -54,8 +54,21 @@
       <br>
     </template>
     <FtFlexBox>
+      <FtSelect
+        :placeholder="t('Settings.Theme Settings.Liquid Glass', 'Liquid glass')"
+        :value="liquidGlass"
+        :select-names="liquidGlassNames"
+        :select-values="LIQUID_GLASS_VALUES"
+        :icon="['fas', 'eye']"
+        icon-color="var(--tubora-accent)"
+        @change="updateLiquidGlass"
+      />
+    </FtFlexBox>
+    <br>
+    <FtFlexBox>
       <FtSlider
         :label="t('Settings.Theme Settings.Glass Transparency')"
+        :disabled="liquidGlass === 'off'"
         :default-value="tuboraGlassTransparency"
         :min-value="45"
         :max-value="100"
@@ -65,6 +78,7 @@
       />
       <FtSlider
         :label="t('Settings.Theme Settings.Glass Blur')"
+        :disabled="liquidGlass !== 'full'"
         :default-value="tuboraGlassBlur"
         :min-value="0"
         :max-value="36"
@@ -132,6 +146,28 @@ import { colors } from '../helpers/colors'
 import { useColorTranslations } from '../composables/colors'
 
 const { t } = useI18n()
+
+/*
+  Liquid-glass mode ('full' | 'reduced' | 'off', default 'full').
+  Coordinator: add `liquidGlass: 'full'` to the settings store state; the
+  generic getter/action generation then provides getLiquidGlass /
+  updateLiquidGlass, and a side-effect handler should set
+  document.documentElement.dataset.glass (TopNav.vue already mirrors the
+  setting onto that attribute, so the UI works either way).
+*/
+const LIQUID_GLASS_VALUES = ['full', 'reduced', 'off']
+const liquidGlassNames = computed(() => [
+  t('Settings.Theme Settings.Liquid Glass Full', 'Full'),
+  t('Settings.Theme Settings.Liquid Glass Reduced', 'Reduced (no blur)'),
+  t('Settings.Theme Settings.Liquid Glass Off', 'Off')
+])
+const liquidGlass = computed(() => store.getters.getLiquidGlass ?? 'full')
+
+function updateLiquidGlass(value) {
+  store.dispatch('updateLiquidGlass', value)
+  // Apply immediately even before the store default/side effect lands.
+  document.documentElement.dataset.glass = value
+}
 
 const tuboraGlassTransparency = computed(() => store.getters.getTuboraGlassTransparency)
 const tuboraGlassBlur = computed(() => store.getters.getTuboraGlassBlur)

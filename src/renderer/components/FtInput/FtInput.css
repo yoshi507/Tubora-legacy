@@ -50,6 +50,8 @@ body[dir='rtl'] .ft-input-component.search.showClearTextButton:focus-within .inp
 }
 
 .clearInputTextButton {
+  min-inline-size: 44px;
+  min-block-size: 44px;
   position: absolute;
   inset-block-start: 5px;
   inset-inline-start: 0;
@@ -101,13 +103,23 @@ body[dir='rtl'] .ft-input-component.search.showClearTextButton:focus-within .inp
   outline: none;
   inline-size: 100%;
   padding: 1rem;
-  border: 0;
   margin-block-end: 10px;
   font-size: 16px;
-  block-size: 45px;
-  color: var(--secondary-text-color);
-  border-radius: 5px;
-  background-color: var(--search-bar-color);
+  block-size: 48px;
+  color: var(--primary-text-color);
+  border-radius: var(--glass-radius-pill);
+  border: 1px solid var(--glass-border);
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  box-shadow: var(--glass-specular);
+  backdrop-filter: var(--glass-filter-soft);
+  transition: border-color var(--glass-motion), box-shadow var(--glass-motion), background-color var(--glass-motion);
+}
+
+.ft-input:focus {
+  border-color: color-mix(in srgb, var(--tubora-accent) 55%, transparent);
+  box-shadow: var(--glass-specular), var(--glass-focus-ring);
+  background-color: var(--glass-tint-strong);
 }
 
 .ftcomponent ::placeholder {
@@ -138,6 +150,8 @@ body[dir='rtl'] .ft-input-component.search.showClearTextButton:focus-within .inp
 }
 
 .inputAction {
+  min-inline-size: 44px;
+  min-block-size: 44px;
   position: absolute;
   margin-block: 0;
   margin-inline: 3px;
@@ -207,18 +221,26 @@ body[dir='rtl'] .ft-input-component.search.showClearTextButton:focus-within .inp
   padding-block: 5px;
   padding-inline: 0;
   z-index: 10;
-  border-radius: 0 0 5px 5px;
+  border-radius: var(--glass-radius-md);
+  border: 1px solid var(--glass-border);
   overflow-wrap: break-word;
-  box-shadow: 0 0 10px var(--scrollbar-color-hover);
-  background-color: var(--search-bar-color);
+  box-shadow: var(--glass-specular), var(--glass-shadow-lg);
+  background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-filter);
+  margin-block-start: 6px;
+  overflow: clip;
 }
 
 .list li {
   display: flex;
   justify-content: space-between;
-  padding-block: 0;
+  padding-block: 4px;
   line-height: 2rem;
+  min-block-size: 44px;
+  align-items: center;
   padding-inline: 15px;
+  border-radius: var(--glass-radius-sm);
 }
 
 .optionWrapper {
@@ -251,6 +273,6 @@ body[dir='rtl'] .ft-input-component.search.showClearTextButton:focus-within .inp
 }
 
 .hover {
-  background-color: var(--scrollbar-color-hover);
-  color: var(--scrollbar-text-color-hover);
+  background-color: var(--glass-tint-accent);
+  color: var(--primary-text-color);
 }

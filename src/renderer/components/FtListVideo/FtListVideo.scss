@@ -110,14 +110,16 @@
 
 /* Tubora video cards */
 .ft-list-video.grid {
-  background: color-mix(in srgb, var(--card-bg-color) 72%, transparent);
-  border: 1px solid color-mix(in srgb, var(--primary-text-color) 8%, transparent);
-  border-radius: 16px;
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
   overflow: hidden;
   padding: 9px;
   min-inline-size: 0;
-  box-shadow: 0 5px 18px rgb(0 0 0 / 5%);
-  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+  backdrop-filter: var(--glass-filter-soft);
+  transition: border-color var(--glass-motion), box-shadow var(--glass-motion), transform var(--glass-motion);
 }
 
 .ft-list-video.grid .videoThumbnail {
@@ -192,8 +194,8 @@ body .ft-list-video.grid .thumbnailLink {
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .ft-list-video.grid:hover {
-    border-color: color-mix(in srgb, var(--primary-color) 36%, transparent);
-    box-shadow: 0 12px 28px rgb(0 0 0 / 12%);
+    border-color: color-mix(in srgb, var(--tubora-accent) 40%, transparent);
+    box-shadow: var(--glass-specular), var(--glass-shadow);
     transform: translateY(-3px);
   }
 
@@ -235,3 +237,23 @@ body .ft-list-video.grid .thumbnailLink {
 }
 
 
+
+/* Tubora list rows: quiet glass strip, accent edge when interactive */
+.ft-list-video.list {
+  border-radius: var(--glass-radius-md);
+  border: 1px solid transparent;
+  transition: background-color var(--glass-motion), border-color var(--glass-motion);
+}
+
+.ft-list-video.list:hover,
+.ft-list-video.list:focus-within {
+  background-color: var(--glass-tint-soft);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-specular);
+}
+
+@media (width <= 680px) {
+  .ft-list-video.list {
+    padding-block: 8px;
+  }
+}

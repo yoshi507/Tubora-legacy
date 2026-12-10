@@ -15,6 +15,9 @@
   flex: 1 1 0%;
   margin-block: 18px;
   margin-inline: 10px;
+
+  /* Clear the floating side rail's inline-end safe area on notched devices */
+  padding-inline-end: var(--safe-end);
 }
 
 .banner {
@@ -63,9 +66,17 @@
 }
 
 @media only screen and (width <= 680px) {
+  /*
+    Floating glass top bar (60px + offset) and floating bottom nav pill
+    (64px + offset) overlay the content; reserve space for both plus the
+    device safe areas so nothing hides underneath them.
+  */
   .routerView {
-    margin-block: calc(68px + env(safe-area-inset-top)) calc(68px + env(safe-area-inset-bottom));
+    margin-block:
+      calc(var(--safe-top) + var(--glass-bar-height, 60px) + var(--glass-bar-offset, 10px) * 2)
+      calc(var(--safe-bottom) + var(--glass-nav-height, 64px) + var(--glass-bar-offset, 10px) * 2);
     margin-inline: 8px;
+    padding-inline: var(--safe-start) var(--safe-end);
   }
 
   .banner {

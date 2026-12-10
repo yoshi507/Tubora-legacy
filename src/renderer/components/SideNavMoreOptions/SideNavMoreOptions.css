@@ -12,36 +12,46 @@
 }
 
 .navOption.router-link-active {
-  background-color: var(--side-nav-current-color);
-  color: var(--side-nav-current-text-color);
+  background-color: var(--glass-tint-accent-strong);
+  color: var(--tubora-accent-strong);
 }
 
 .navOption:hover {
-  background-color: var(--side-nav-hover-color);
+  background-color: var(--glass-tint-accent);
   color: var(--side-nav-hover-text-color);
   transition: background 0.2s ease-in;
 }
 
 .navOption:active {
-  background-color: var(--side-nav-active-color);
+  background-color: var(--glass-tint-accent-strong);
   color: var(--side-nav-active-text-color);
   transition: background 0.2s ease-in;
 }
 
 .moreOptionContainer {
   position: fixed;
-  background-color: var(--side-nav-color);
-  inset-block-end: 60px;
-  inline-size: 70px;
-  z-index: 0;
-  box-shadow: 3px -3px 5px 0 rgb(0 0 0 / 20%);
+  background-color: var(--glass-tint-strong);
+  background-image: var(--glass-sheen);
+  backdrop-filter: var(--glass-filter);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius-lg);
+  box-shadow: var(--glass-specular), var(--glass-shadow-lg);
+  inset-block-end: calc(var(--glass-nav-height) + var(--glass-bar-offset) * 2 + var(--safe-bottom));
+  inline-size: 180px;
+  padding: 6px;
+  z-index: 6;
+}
+
+.moreOptionContainer .navOption {
+  border-radius: var(--glass-radius-md);
+  min-block-size: 48px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 12px;
 }
 
 @media only screen and (width <= 680px) {
-  .sideNavMoreOptions {
-    display: block;
-  }
-
   .sideNav,
   .closed {
     margin-block-start: 0;
@@ -51,27 +61,49 @@
     overflow-block: inherit;
   }
 
+  .sideNavMoreOptions {
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    display: flex;
+  }
+
   .navOption,
   .closed .navOption {
-    inline-size: 70px;
-    block-size: 40px;
-    padding-block: 10px;
-    padding-inline: 0;
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    inline-size: auto;
+    min-block-size: 48px;
+    padding-block: 6px 4px;
+    padding-inline: 2px;
+    border-radius: var(--glass-radius-lg);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+
+  .moreOptionContainer .navOption {
+    flex-direction: row;
+    justify-content: flex-start;
   }
 
   .navLabel {
-    margin-inline-start: 0;
+    margin: 0;
     inline-size: 100%;
     text-align: center;
-    inset-inline-start: 0;
-    font-size: 11px;
+    font-size: 10px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .navIcon {
     margin-inline-start: 0;
-    inline-size: 100%;
+    font-size: 19px;
+    line-height: 1;
     display: block;
-    margin-block-start: 0.5em;
   }
 
   .navIcon.fa-user-check {

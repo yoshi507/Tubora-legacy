@@ -12,34 +12,82 @@
   inline-size: 100%;
   margin-block: -3px 10px;
   color: var(--tertiary-text-color);
+  gap: 4px;
 }
 
 .selectedTab {
-  border-block-end: 3px solid var(--primary-color);
-  color: var(--primary-text-color);
-  font-weight: bold;
+  background-color: var(--glass-tint-accent-strong);
+  box-shadow: var(--glass-specular);
+  color: var(--tubora-accent-strong);
+  font-weight: 700;
   box-sizing: border-box;
-  margin-block-end: -3px;
 }
 
 .tab {
   text-align: center;
-  padding: 15px;
-  font-size: 1.1em;
+  padding-block: 12px;
+  padding-inline: 16px;
+  min-block-size: 48px;
+  box-sizing: border-box;
+  font-size: var(--text-lg);
+  font-weight: 550;
   cursor: pointer;
   align-self: flex-end;
+  border-radius: var(--glass-radius-pill);
+  transition: background-color var(--glass-motion), color var(--glass-motion);
 }
 
 .tab:hover {
-  font-weight: bold;
+  background-color: var(--glass-tint-accent);
+  color: var(--primary-text-color);
 }
 
 .subscriptionIcon {
-  color: var(--primary-color);
+  color: var(--tubora-accent);
+}
+
+/*
+  Tubora empty state. The message itself is rendered by SubscriptionsTabUi
+  (outside this workstream); style it as a glass empty-state panel here via
+  :deep. Wording lives in static/locales/*.yaml - see coordinator note.
+*/
+:deep(.message) {
+  inline-size: min(560px, 92%);
+  margin-block: 28px;
+  margin-inline: auto;
+  padding-block: 28px;
+  padding-inline: 24px;
+  text-align: center;
+  font-size: var(--text-lg);
+  line-height: 1.55;
+  color: var(--secondary-text-color);
+  background-color: var(--glass-tint-soft);
+  background-image: var(--glass-sheen);
+  border: 1px dashed color-mix(in srgb, var(--tubora-accent) 38%, transparent);
+  border-radius: var(--glass-radius-xl);
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
 }
 
 @media only screen and (width <= 680px) {
   .card {
-    inline-size: 90%;
+    inline-size: 100%;
+    margin-block-end: 16px;
+  }
+
+  .tabs {
+    flex-wrap: nowrap;
+    overflow-inline: auto;
+    scrollbar-width: none;
+    padding-block-end: 4px;
+  }
+
+  .tab {
+    flex: 1 1 0%;
+    min-inline-size: 0;
+    padding-inline: 6px;
+    font-size: var(--text-base);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 }

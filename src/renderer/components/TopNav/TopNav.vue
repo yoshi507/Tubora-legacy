@@ -66,12 +66,14 @@
           :icon="['fas', 'clone']"
         />
       </button>
-      <RouterLink
+      <a
         v-if="!hideHeaderLogo"
         class="logo"
         dir="ltr"
-        :title="headerLogoTitle"
-        :to="landingPage"
+        href="#"
+        :title="musicModeEnabled ? 'Exit Tubora Music' : 'Open Tubora Music'"
+        :aria-label="musicModeEnabled ? 'Exit Tubora Music' : 'Open Tubora Music'"
+        @click.prevent="toggleMusicMode"
       >
         <div
           class="logoIcon"
@@ -79,7 +81,7 @@
         <div
           class="logoText"
         />
-      </RouterLink>
+      </a>
     </div>
     <div class="middle">
       <div
@@ -135,7 +137,6 @@ import store from '../../store/index'
 
 import { KeyboardShortcuts, MOBILE_WIDTH_THRESHOLD, SEARCH_RESULTS_DISPLAY_LIMIT } from '../../../constants'
 import { debounce, localizeAndAddKeyboardShortcutToActionTitle, openInternalPath } from '../../helpers/utils'
-import { translateWindowTitle } from '../../helpers/strings'
 import { clearLocalSearchSuggestionsSession, getLocalClip, getLocalSearchSuggestions } from '../../helpers/api/local'
 import { getClipInvidious, getInvidiousSearchSuggestions } from '../../helpers/api/invidious'
 
@@ -159,20 +160,34 @@ const enableSearchSuggestions = computed(() => store.getters.getEnableSearchSugg
 /** @type {import('vue').ComputedRef<string>} */
 const barColor = computed(() => store.getters.getBarColor)
 
+/*
+  Liquid-glass mode: reflect the `liquidGlass` setting ('full' | 'reduced' |
+  'off', default 'full') onto <html data-glass="...">, which glass.css keys
+  off. TopNav is always mounted, so it owns this until/unless App.vue takes
+  over. The getter is undefined until the settings store gains the key, in
+  which case we fall back to 'full' (Oliver's chosen default).
+*/
+/** @type {import('vue').ComputedRef<string>} */
+const liquidGlass = computed(() => store.getters.getLiquidGlass ?? 'full')
+
+function applyLiquidGlassMode(mode) {
+  document.documentElement.dataset.glass = ['full', 'reduced', 'off'].includes(mode) ? mode : 'full'
+}
+
+watch(liquidGlass, applyLiquidGlassMode, { immediate: true })
+
 const expandCollapseSideBarLabel = computed(() => {
   return store.getters.getIsSideNavOpen ? t('Compact side navigation') : t('Expand side navigation')
 })
 
 const landingPage = computed(() => '/' + store.getters.getLandingPage)
 
-const headerLogoTitle = computed(() => {
-  return t('Go to page', {
-    page: translateWindowTitle(
-      router.getRoutes()
-        .find((route) => route.path === landingPage.value)
-        .meta.title)
-  })
-})
+const musicModeEnabled = computed(() => store.getters.getMusicModeEnabled)
+
+async function toggleMusicMode() {
+  const enabled = await store.dispatch('toggleMusicMode')
+  router.push(enabled ? '/music' : landingPage.value)
+}
 
 const navigationHistoryAddendum = computed(() => {
   return navigationHistoryDropdownOptions.value.length === 0

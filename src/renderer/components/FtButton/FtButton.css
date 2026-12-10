@@ -11,16 +11,18 @@
   justify-content: center;
   text-align: center;
   text-decoration: none;
-  transition: 0.3s;
-  border-radius: 4px;
+  transition: box-shadow var(--glass-motion), transform var(--glass-motion), filter var(--glass-motion);
+  border-radius: var(--glass-radius-pill);
+  background-image: var(--glass-sheen);
+  min-block-size: 44px;
   white-space: nowrap;
   font-weight: 500;
   vertical-align: middle;
   display: flex;
   gap: 10px;
   margin: 5px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 50%);
-  border: 2px solid;
+  box-shadow: var(--glass-specular), var(--glass-shadow-sm);
+  border: 1px solid color-mix(in srgb, #fff 28%, transparent);
 }
 
 .btn:disabled {
@@ -55,4 +57,28 @@
   transform: scale(0, 0);
   opacity: 0.3;
   transition: 0s;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--tubora-accent);
+  outline-offset: 2px;
+}
+
+.btn:hover:not(:disabled) {
+  filter: brightness(1.07) saturate(1.1);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
+}
+
+.btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: none;
+  }
 }
