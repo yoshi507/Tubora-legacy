@@ -100,6 +100,20 @@
     <FtProgressBar
       v-if="showProgressBar"
     />
+    <MusicPlayer
+      :inert="isAnyPromptOpen"
+    />
+    <FtErrorSurface
+      v-if="globalError"
+      :error="globalError"
+      fullscreen
+      show-export-logs
+      show-reset-settings
+      @retry="reloadApp"
+      @dismiss="globalError = null"
+      @export-logs="exportErrorLogs"
+      @reset-settings="resetSettingsAndReload"
+    />
   </div>
 </template>
 
@@ -121,6 +135,9 @@ import FtPlaylistAddVideoPrompt from './components/FtPlaylistAddVideoPrompt/FtPl
 import FtCreatePlaylistPrompt from './components/FtCreatePlaylistPrompt/FtCreatePlaylistPrompt.vue'
 import FtKeyboardShortcutPrompt from './components/FtKeyboardShortcutPrompt/FtKeyboardShortcutPrompt.vue'
 import FtSearchFilters from './components/FtSearchFilters/FtSearchFilters.vue'
+import MusicPlayer from './components/MusicPlayer/MusicPlayer.vue'
+import FtErrorSurface from './components/FtErrorSurface/FtErrorSurface.vue'
+import { installGlobalErrorHandlers, globalErrorLog } from './helpers/resilience'
 import { vSaferHtml } from './directives/vSaferHtml.js'
 
 import store from './store/index'
@@ -173,8 +190,48 @@ const defaultInvidiousInstance = computed(() => store.getters.getDefaultInvidiou
 
 const dataReady = ref(false)
 
+const globalError = ref(null)
+
+function reloadApp() {
+  window.location.reload()
+}
+
+function exportErrorLogs() {
+  const blob = new Blob([globalErrorLog.toText()], { type: 'text/plain' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'tubora-error-log.txt'
+  link.click()
+  URL.revokeObjectURL(url)
+}
+
+async function resetSettingsAndReload() {
+  try {
+    await store.dispatch('updateLiquidGlass', 'reduced')
+  } catch {
+    // Recovery must never throw; reload regardless.
+  }
+  window.location.reload()
+}
+
+const a11ySettings = computed(() => ({
+  'tubora-larger-text': store.getters.getLargerText,
+  'tubora-high-contrast': store.getters.getHighContrast,
+  'tubora-reduce-motion': store.getters.getReduceMotion,
+  'tubora-reduce-transparency': store.getters.getReduceTransparency
+}))
+
+watch(a11ySettings, (classes) => {
+  for (const [className, enabled] of Object.entries(classes)) {
+    document.documentElement.classList.toggle(className, !!enabled)
+  }
+}, { immediate: true })
+
 onMounted(async () => {
+  installGlobalErrorHandlers({ onError: (error) => { globalError.value = error } })
   await store.dispatch('grabUserSettings')
+  store.dispatch('initMusic')
 
   updateTheme()
 
@@ -775,4 +832,5 @@ async function getClip(clipId) {
 </script>
 
 <style src="./themes.css" />
+<style src="./a11y.css" />
 <style scoped src="./App.css" />

@@ -14,6 +14,7 @@ import Channel from '../views/Channel/Channel.vue'
 import Watch from '../views/Watch/Watch.vue'
 import Hashtag from '../views/Hashtag/Hashtag.vue'
 import Post from '../views/Post.vue'
+import Music from '../views/Music/Music.vue'
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -25,6 +26,14 @@ const router = createRouter({
         title: 'Subscriptions'
       },
       component: Subscriptions
+    },
+    {
+      path: '/music',
+      name: 'music',
+      meta: {
+        title: 'Music'
+      },
+      component: Music
     },
     {
       path: '/subscriptions',
