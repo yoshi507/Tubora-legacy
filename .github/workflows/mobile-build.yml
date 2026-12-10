@@ -39,6 +39,8 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
+      - name: Run unit tests
+        run: node --test "tests/*.test.js"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

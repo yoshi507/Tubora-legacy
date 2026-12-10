@@ -1,0 +1,154 @@
+/*
+ * Tubora accessibility layer.
+ *
+ * Loaded after themes.css (coordinator: add
+ * `<style src="./a11y.css" />` next to the themes.css style tag in
+ * App.vue, or import it in main.js after the theme). Everything here is
+ * additive: it strengthens focus visibility, contrast over glass,
+ * reduced-motion/transparency handling and text scaling without changing
+ * the default look for anyone who doesn't opt in.
+ *
+ * Opt-in classes (toggle on <html> from settings):
+ *   .tubora-larger-text       larger base text
+ *   .tubora-high-contrast     solid surfaces, stronger text/borders
+ *   .tubora-reduce-motion     same effect as prefers-reduced-motion
+ *   .tubora-reduce-transparency  same effect as prefers-reduced-transparency
+ * Suggested setting keys: largerText, highContrast, reduceMotion,
+ * reduceTransparency (all boolean, default false; also honour the OS
+ * media queries below automatically).
+ */
+
+/* --- Visible keyboard focus everywhere ------------------------------- */
+
+:focus-visible {
+  outline: 3px solid var(--accent-color, #1e90ff);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Glass surfaces can wash out a thin outline; add a contrasting halo. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+[tabindex]:focus-visible {
+  outline: 3px solid var(--accent-color, #1e90ff);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px var(--bg-color, #fff);
+}
+
+/* Never remove focus indication without a replacement. */
+/* stylelint-disable-next-line a11y/no-outline-none -- :focus-visible rule above is the replacement */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+/* --- Larger text ------------------------------------------------------ */
+:root.tubora-larger-text {
+  font-size: 112.5%;
+}
+
+:root.tubora-larger-text body {
+  line-height: 1.6;
+}
+
+/* --- Contrast over glass ---------------------------------------------- */
+:root.tubora-high-contrast {
+  --tubora-glass-opacity: 1;
+  --tubora-glass-blur: 0;
+  --tubora-glass-surface: var(--card-bg-color);
+  --tubora-glass-border: var(--primary-text-color);
+  --secondary-text-color: var(--primary-text-color);
+  --tertiary-text-color: var(--primary-text-color);
+}
+
+:root.tubora-high-contrast a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* --- Reduced transparency ---------------------------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --tubora-glass-opacity: 1;
+    --tubora-glass-blur: 0;
+    --tubora-glass-surface: var(--card-bg-color);
+  }
+}
+
+:root.tubora-reduce-transparency {
+  --tubora-glass-opacity: 1;
+  --tubora-glass-blur: 0;
+  --tubora-glass-surface: var(--card-bg-color);
+}
+
+/* --- Reduced motion ----------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.01ms;
+  }
+}
+
+:root.tubora-reduce-motion *,
+:root.tubora-reduce-motion *::before,
+:root.tubora-reduce-motion *::after {
+  animation-duration: 0.01ms;
+  animation-iteration-count: 1;
+  scroll-behavior: auto;
+  transition-duration: 0.01ms;
+}
+
+/* --- Forced colours (Windows High Contrast) ----------------------------- */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight;
+    box-shadow: none;
+  }
+
+  a,
+  button {
+    forced-color-adjust: auto;
+  }
+}
+
+/* --- Touch targets ------------------------------------------------------ */
+
+.tubora-touch-target {
+  min-block-size: 44px;
+  min-inline-size: 44px;
+}
+
+/* --- Screen-reader-only text and skip link ------------------------------ */
+.tubora-sr-only {
+  block-size: 1px;
+  border: 0;
+  clip-path: inset(50%);
+  inline-size: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding-block: 0;
+  padding-inline: 0;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.tubora-skip-link {
+  background: var(--card-bg-color, #fff);
+  color: var(--primary-text-color, #000);
+  inset-block-start: -100px;
+  inset-inline-start: 8px;
+  padding-block: 8px;
+  padding-inline: 16px;
+  position: absolute;
+  z-index: 10000;
+}
+
+.tubora-skip-link:focus-visible {
+  inset-block-start: 8px;
+}

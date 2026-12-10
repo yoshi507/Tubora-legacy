@@ -14,7 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Fast unit-test gate: pure node:test suites, no install needed.
+  # The lint/pack job below only runs once this passes.
+  test:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Use Node.js 24.x
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 #v7.1.0
+      with:
+        node-version: 24.x
+        package-manager-cache: false
+
+    - name: Run unit tests
+      run: node --test "tests/*.test.js"
+      shell: bash
+
   lint:
+    needs: test
     runs-on: ubuntu-latest
 
     cache-mode: read

@@ -37,6 +37,18 @@ Tubora is an active fork and rebrand. It retains the upstream FreeTube playback 
 
 The mobile target currently packages the responsive web renderer in native application shells. It is not yet a feature-complete native mobile client. Device pairing uses an offline two-step WebRTC offer/answer exchange: scan the first device's QR code on the second, then scan the response QR on the first. No Tubora account, signalling relay, cloud database or library storage is involved. Once paired, encrypted library snapshots travel over the direct WebRTC data channel; Settings offers manual two-way sync and automatic sync every five minutes or when the app becomes visible or the network returns while the app process remains alive. The Settings panel may be closed after pairing. Deletion tombstones cover profiles, subscriptions, playlists, playlist items, watch history and search history. Google's public STUN service is used only for network discovery; users may optionally configure a TURN provider for networks that block direct connections. Sync pauses when the operating system suspends or terminates the app.
 
+## The overhaul
+
+Tubora is being overhauled on the existing JavaScript/Vue/Electron + Capacitor stack (the FreeTube extraction layer is the valuable, fragile part, and it is a JavaScript ecosystem). The full write-up — design, wiring, testing and known limitations — is in [docs/OVERHAUL.md](./docs/OVERHAUL.md); notable changes are tracked in [CHANGELOG.md](./CHANGELOG.md).
+
+- **Liquid glass everywhere, with a switch.** Glass top bar, navigation, cards, sheets and menus on desktop and Android, driven by Theme Settings transparency/blur. Turn glass off (or enable reduce-transparency / low-end mode) for solid surfaces with identical layout — `backdrop-filter` blur is the main jank risk on weaker Android devices.
+- **Local sync with QR pairing.** Pair devices once by scanning QR codes; library snapshots then sync automatically over an encrypted direct WebRTC channel — no account, no cloud, no Tubora server. On restrictive networks you may configure **your own** TURN relay; Tubora operates none, and a relay only ever sees encrypted traffic.
+- **Music mode + downloads.** Tap the Tubora wordmark to switch to an audio-first layout (queue, mini-player, shuffle/repeat, sleep timer, audio-only playback) over the same library, with downloads/offline and storage management where formats allow.
+- **IP-block resilience ladder.** Session/PO-token recovery, Innertube client rotation, health-checked Invidious/Piped fallback, per-route user proxy, backoff, and an error surface that says which routes were tried instead of spinning silently. A hard IP block still needs a network/proxy change — the ladder buys resilience, not immunity.
+- **Extras.** Import/export everything (FreeTube `.db`, NewPipe, YouTube Takeout, single-file Tubora backup), continue watching with synced resume positions, watch-later/up-next queue, opt-in local channel notifications (no push server), and an accessibility pass: visible focus over glass, high contrast, larger text, reduced motion/transparency.
+
+Known limitations include no OS-level background sync/notifications yet, WebView (not native) mobile playback, and a debug-signed Android release — see [docs/OVERHAUL.md](./docs/OVERHAUL.md#known-limitations).
+
 ## Development
 
 Tubora inherits FreeTube's Electron and Vue-based application architecture.
@@ -54,11 +66,14 @@ pnpm install
 pnpm run dev
 ```
 
-Run the existing lint checks with:
+Run the unit tests (device sync, import/export, continue watching, queue, channel notifications) and lint checks with:
 
 ```sh
+pnpm test
 pnpm run lint
 ```
+
+See [docs/OVERHAUL.md](./docs/OVERHAUL.md#testing) for desktop and Android testing steps.
 
 ## Upstream project and acknowledgements
 
